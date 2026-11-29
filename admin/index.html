@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>لوحة التحكم</title>
+<style>
+:root{--bg:#0B1020;--card:#151C33;--card2:#1D2644;--line:#2A3558;--tx:#EEF1F8;--mut:#8E9AB8;--ac:#FF5E8A;--ac2:#8A4BFF;--ok:#3DD68C;--err:#FF6B6B;--warn:#FFC857}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif}
+button,input,select,textarea{font-family:inherit;font-size:14px;color:var(--tx)}
+a{color:var(--ac)}
+#login{max-width:380px;margin:12vh auto;padding:24px}
+.logo{width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,var(--ac2),var(--ac));display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:14px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:0 0 12px}h3{font-size:15px;margin:0 0 8px}
+.mut{color:var(--mut);font-size:13px}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--ac)}
+textarea{min-height:76px;resize:vertical}
+label{display:block;margin:10px 0 5px;font-size:13px;color:var(--mut)}
+.btn{background:linear-gradient(135deg,var(--ac2),var(--ac));border:0;border-radius:999px;padding:10px 18px;font-weight:700;cursor:pointer;color:#fff}
+.btn.sec{background:var(--card2);border:1px solid var(--line);font-weight:500;color:var(--tx)}
+.btn.red{background:#C0392B}.btn.sm{padding:6px 12px;font-size:12.5px}
+.btn[disabled]{opacity:.5}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+header .t{font-weight:800;font-size:17px;flex:1}
+nav{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;border-bottom:1px solid var(--line)}
+nav button{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer;white-space:nowrap}
+nav button.on{background:linear-gradient(135deg,var(--ac2),var(--ac));border-color:transparent;font-weight:700}
+main{padding:14px;max-width:1100px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.grid .card{margin:0}
+.k{font-size:30px;font-weight:800;margin:4px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+table{width:100%;border-collapse:collapse}
+td,th{padding:10px 8px;border-bottom:1px solid var(--line);text-align:start;font-size:13.5px;vertical-align:middle}
+th{color:var(--mut);font-weight:500}
+.av{width:38px;height:38px;border-radius:50%;background:var(--card2);display:inline-flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden;flex:none}
+.av img{width:100%;height:100%;object-fit:cover}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;background:var(--card2)}
+.pill.ok{background:rgba(61,214,140,.15);color:var(--ok)}.pill.bad{background:rgba(255,107,107,.15);color:var(--err)}.pill.warn{background:rgba(255,200,87,.15);color:var(--warn)}
+.sw{display:flex;align-items:center;gap:10px;padding:8px 0}
+.tg{width:46px;height:26px;border-radius:14px;background:var(--card2);border:1px solid var(--line);position:relative;cursor:pointer;flex:none}
+.tg::after{content:'';position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:var(--mut);transition:.15s}
+.tg.on{background:var(--ac)}.tg.on::after{background:#fff;right:22px}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;font-size:12px;direction:ltr;text-align:left;max-height:340px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#fff;color:#000;padding:10px 18px;border-radius:12px;z-index:50}
+.err{color:var(--err);font-size:13px;margin-top:8px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:30;padding:14px}
+.modal>div{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;max-width:440px;width:100%;max-height:90vh;overflow:auto}
+.demo{background:var(--warn);color:#000;text-align:center;font-size:12.5px;padding:4px}
+.bar{height:8px;border-radius:8px;background:var(--card2);overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac2),var(--ac))}
+@media(max-width:640px){.hide-s{display:none}}
+</style></head><body>
+<div id="app"></div>
+<script>
+const CFG={project:'apps-bd875',key:'AIzaSyCtnZ5VYCS9wX8I-ugfNM_7NlOhwsyW6mg'};
+const APPS=[['chat','الشات','💬','com.ahmed.chat'],['iptv','IPTV','📺','com.ahmed.iptv'],['billiards','بلياردو','🎱','com.ahmed.billiards'],['vsaver','محمّل الفيديو','⬇️','com.ahmed.vsaver'],['couplegames','ألعاب الزوجين','💞','com.ahmed.couplegames'],['waconnect','WaConnect','🟢','com.ahmed.waconnect']];
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const DEMO=/[?&]demo=1/.test(location.search);
+const ST={tab:'over',user:null,uid:'',users:[],q:'',filt:'all',stats:null,devs:null,cfg:{},cfgApp:'chat',bans:{},err:''};
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
+function ago(ms){if(!ms)return 'مفيش';const s=(Date.now()-ms)/1000;if(s<90)return 'دلوقتي';if(s<3600)return Math.round(s/60)+' د';if(s<86400)return Math.round(s/3600)+' س';return Math.round(s/86400)+' يوم'}
+/* ---------- Firestore REST helpers ---------- */
+function toFS(v){if(v===null||v===undefined)return{nullValue:null};if(typeof v==='boolean')return{booleanValue:v};if(typeof v==='number')return Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v};if(typeof v==='string')return{stringValue:v};if(Array.isArray(v))return{arrayValue:{values:v.map(toFS)}};return{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,toFS(x)]))}}}
+function fromFS(f){if(!f)return null;if('stringValue'in f)return f.stringValue;if('integerValue'in f)return Number(f.integerValue);if('doubleValue'in f)return f.doubleValue;if('booleanValue'in f)return f.booleanValue;if('timestampValue'in f)return Date.parse(f.timestampValue);if('nullValue'in f)return null;if('arrayValue'in f)return(f.arrayValue.values||[]).map(fromFS);if('mapValue'in f)return Object.fromEntries(Object.entries(f.mapValue.fields||{}).map(([k,x])=>[k,fromFS(x)]));return null}
+const docOut=d=>{const o=Object.fromEntries(Object.entries(d.fields||{}).map(([k,x])=>[k,fromFS(x)]));o._id=d.name.split('/').pop();o._path=d.name;return o};
+const BASE='https://firestore.googleapis.com/v1/projects/'+CFG.project+'/databases/(default)/documents';
+const AUTHB='https://identitytoolkit.googleapis.com/v1/accounts:';
+let TOK=null,RTOK=null,TEXP=0;
+async function idt(){if(TOK&&Date.now()<TEXP-60000)return TOK;if(!RTOK)throw new Error('سجّل دخول تاني');
+  const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+CFG.key,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(RTOK)});
+  const j=await r.json();if(!r.ok)throw new Error('الجلسة خلصت، سجّل دخول تاني');TOK=j.id_token;RTOK=j.refresh_token;TEXP=Date.now()+Number(j.expires_in)*1000;return TOK}
+async function fs(path,opt={}){const t=await idt();const r=await fetch(BASE+path,Object.assign({headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'}},opt));
+  const j=r.status===204?{}:await r.json().catch(()=>({}));if(!r.ok){const m=(j.error&&j.error.message)||r.status;const e=new Error(/PERMISSION|permission/.test(m)?'مفيش صلاحية: لازم تلصق القواعد (Rules) من تبويب الإعداد':m);e.code=r.status;throw e}return j}
+async function runQ(sq){const j=await fs(':runQuery',{method:'POST',body:JSON.stringify({structuredQuery:sq})});return j.filter(x=>x.document).map(x=>docOut(x.document))}
+async function countQ(sq){const j=await fs(':runAggregationQuery',{method:'POST',body:JSON.stringify({structuredAggregationQuery:{structuredQuery:sq,aggregations:[{alias:'n',count:{}}]}})});try{return Number(j[0].result.aggregateFields.n.integerValue)}catch(e){return 0}}
+const fil=(f,op,v)=>({fieldFilter:{field:{fieldPath:f},op,value:toFS(v)}});
+/* ---------- real API ---------- */
+const REAL={
+ async login(email,pw,signup){const r=await fetch(AUTHB+(signup?'signUp':'signInWithPassword')+'?key='+CFG.key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pw,returnSecureToken:true})});const j=await r.json();
+  if(!r.ok){const m=(j.error&&j.error.message)||'';throw new Error(/INVALID|EMAIL_NOT_FOUND|PASSWORD/.test(m)?'الإيميل أو الباسورد غلط':/EMAIL_EXISTS/.test(m)?'الإيميل ده متسجل قبل كده، اعمل دخول':/WEAK/.test(m)?'الباسورد ضعيف (6 حروف على الأقل)':/OPERATION_NOT_ALLOWED/.test(m)?'تسجيل الإيميل والباسورد مش مفعّل في Firebase':m)}
+  TOK=j.idToken;RTOK=j.refreshToken;TEXP=Date.now()+Number(j.expiresIn)*1000;return{uid:j.localId,email:j.email}},
+ async stats(){const now=Date.now(),D=864e5;const U=n=>({from:[{collectionId:n}]});const w=(c,f)=>Object.assign(U(c),{where:f});
+  const [users,a1,a7,a30,chats,groups,msgs,stories,banned]=await Promise.all([countQ(U('users')),countQ(w('users',fil('lastSeen','GREATER_THAN',now-D))),countQ(w('users',fil('lastSeen','GREATER_THAN',now-7*D))),countQ(w('users',fil('lastSeen','GREATER_THAN',now-30*D))),countQ(U('chats')),countQ(w('chats',fil('group','EQUAL',true))),countQ({from:[{collectionId:'messages',allDescendants:true}]}).catch(()=>-1),countQ(w('stories',fil('ts','GREATER_THAN',now-D))),countQ(U('bans'))]);
+  return{users,a1,a7,a30,chats,groups,msgs,stories,banned}},
+ async users(){const out=[];for(let off=0;off<2000;off+=200){const p=await runQ({from:[{collectionId:'users'}],select:{fields:['username','display','about','lastSeen'].map(f=>({fieldPath:f}))},orderBy:[{field:{fieldPath:'lastSeen'},direction:'DESCENDING'}],limit:200,offset:off});out.push(...p);if(p.length<200)break}return out},
+ async photo(uid){const d=await fs('/users/'+uid+'?mask.fieldPaths=photo&mask.fieldPaths=about&mask.fieldPaths=display');return docOut(d)},
+ async bans(){const b=await runQ({from:[{collectionId:'bans'}],limit:500});return Object.fromEntries(b.map(x=>[x._id,x]))},
+ async ban(uid,reason){await fs('/bans/'+uid,{method:'PATCH',body:JSON.stringify({fields:{ts:toFS(Date.now()),reason:toFS(reason||''),by:toFS(ST.uid)}})})},
+ async unban(uid){await fs('/bans/'+uid,{method:'DELETE'})},
+ async delUser(u){const st=await runQ({from:[{collectionId:'stories'}],where:fil('uid','EQUAL',u._id),limit:200});for(const s of st)await fs('/stories/'+s._id,{method:'DELETE'});
+  if(u.username)await fs('/usernames/'+encodeURIComponent(u.username),{method:'DELETE'}).catch(()=>{});await fs('/users/'+u._id,{method:'DELETE'})},
+ async devices(){return runQ({from:[{collectionId:'devices'}],select:{fields:['app','ver','ts'].map(f=>({fieldPath:f}))},orderBy:[{field:{fieldPath:'ts'},direction:'DESCENDING'}],limit:1000})},
+ async cfgGet(){const o={};for(const a of APPS){try{const d=await fs('/appconfig/'+a[0]);o[a[0]]=docOut(d)}catch(e){if(e.code!==404)throw e;o[a[0]]={}}}return o},
+ async cfgSet(app,obj){const keys=Object.keys(obj);await fs('/appconfig/'+app+'?'+keys.map(k=>'updateMask.fieldPaths='+k).join('&'),{method:'PATCH',body:JSON.stringify({fields:Object.fromEntries(keys.map(k=>[k,toFS(obj[k])]))})})}
+};
+/* ---------- demo API (sample data, nothing real) ---------- */
+const NOW=Date.now();
+const DEMOU=[['ahmed','أحمد خالد','ahmed_k',NOW-120000],['sara','سارة','sara22',NOW-3600e3*3],['omar','عمر','omar.m',NOW-864e5*2],['mona','منى','mona_h',NOW-864e5*9],['youssef','يوسف','yos',NOW-864e5*40],['nour','نور','nour',NOW-300000],['hady','هادي','hady99',NOW-864e5*5]].map(x=>({_id:x[0]+'uid',display:x[1],username:x[2],lastSeen:x[3],about:'—'}));
+const DEMOCFG={chat:{ann_on:true,ann_id:'a1',ann_title:'تحديث جديد',ann_text:'نزّلنا مكالمات صوت وفيديو. حدّث التطبيق.',minCode:15,force_on:false,maint_on:false},vsaver:{ann_on:false}};
+let DEMOBANS={yosuid:{_id:'youssefuid',reason:'سبام',ts:NOW-864e5}};DEMOBANS={youssefuid:{_id:'youssefuid',reason:'سبام',ts:NOW-864e5}};
+const DEMOAPI={
+ async login(){return{uid:'DEMO-UID-1234567890',email:'demo@example.com'}},
+ async stats(){return{users:7,a1:3,a7:5,a30:6,chats:12,groups:2,msgs:1480,stories:4,banned:1}},
+ async users(){return DEMOU.map(x=>Object.assign({},x))},async photo(){return{}},async bans(){return DEMOBANS},
+ async ban(u,r){DEMOBANS[u]={_id:u,reason:r,ts:Date.now()}},async unban(u){delete DEMOBANS[u]},async delUser(u){const i=DEMOU.findIndex(x=>x._id===u._id);if(i>=0)DEMOU.splice(i,1)},
+ async devices(){const o=[];const mk=(a,v,n,age)=>{for(let i=0;i<n;i++)o.push({app:a,ver:v,ts:NOW-age*(i+1)*3e5})};mk('vsaver','3.0.1',9,6e3);mk('vsaver','2.2',3,3e6);mk('iptv','3.3',14,2e3);mk('billiards','4.8',6,5e4);mk('couplegames','4.1',4,1e4);o.push({app:'couplegames',ver:'4.0',ts:NOW-864e5*3});return o},
+ async cfgGet(){return JSON.parse(JSON.stringify(DEMOCFG))},async cfgSet(a,o){DEMOCFG[a]=Object.assign(DEMOCFG[a]||{},o)}
+};
+const API=DEMO?DEMOAPI:REAL;
+/* ---------- rules text ---------- */
+function rulesText(uid){return `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed(){ return request.auth != null; }
+    function isAdmin(){ return request.auth != null && request.auth.uid == '${uid||'ADMIN_UID'}'; }
+    function ok(){ return signed() && !exists(/databases/$(database)/documents/bans/$(request.auth.uid)); }
+
+    match /users/{u} {
+      allow read: if ok() || isAdmin();
+      allow write: if (ok() && request.auth.uid == u) || isAdmin();
+    }
+    match /usernames/{n} {
+      allow read: if ok() || isAdmin();
+      allow create: if ok() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+    match /stories/{s} {
+      allow read: if ok() || isAdmin();
+      allow create: if ok() && request.resource.data.uid == request.auth.uid;
+      allow delete: if (ok() && resource.data.uid == request.auth.uid) || isAdmin();
+      allow update: if ok() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['v']);
+    }
+    match /chats/{c} {
+      allow read, update: if (ok() && request.auth.uid in resource.data.members) || isAdmin();
+      allow create: if ok() && request.auth.uid in request.resource.data.members;
+      allow delete: if isAdmin();
+      match /messages/{m} {
+        allow read, create, update: if ok()
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(c)).data.members;
+      }
+    }
+    // admin-only counting of all messages (collection group)
+    match /{path=**}/messages/{m} {
+      allow read: if isAdmin();
+    }
+    // bans: only the admin writes; the banned user can read their own
+    match /bans/{u} {
+      allow read: if isAdmin() || (signed() && request.auth.uid == u);
+      allow write: if isAdmin();
+    }
+    // per-app settings (announcement, forced update, maintenance): apps read, only admin writes
+    match /appconfig/{a} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // anonymous installs counter (no personal data)
+    match /devices/{d} {
+      allow create, update: if request.resource.data.keys().hasOnly(['app','ver','ts'])
+        && request.resource.data.app is string && request.resource.data.app.size() < 20
+        && request.resource.data.ver is string && request.resource.data.ver.size() < 12
+        && request.resource.data.ts is int;
+      allow read, delete: if isAdmin();
+    }
+  }
+}`}
+/* ---------- views ---------- */
+const root=$('#app');
+function shell(body){
+  const tabs=[['over','نظرة عامة'],['users','المستخدمين'],['apps','التطبيقات'],['setup','الإعداد']];
+  return `${DEMO?'<div class="demo">وضع تجريبي: بيانات وهمية للعرض بس</div>':''}<header><div class="logo" style="width:34px;height:34px;margin:0;font-size:18px;border-radius:10px">🛡️</div><div class="t">لوحة التحكم</div><span class="mut hide-s">${esc(ST.user.email)}</span><button class="btn sec sm" data-a="out">خروج</button></header>
+  <nav>${tabs.map(([k,l])=>`<button class="${ST.tab===k?'on':''}" data-tab="${k}">${l}</button>`).join('')}</nav><main>${ST.err?`<div class="card"><div class="err">${esc(ST.err)}</div><div class="mut" style="margin-top:6px">لو الرسالة عن الصلاحية، افتح تبويب "الإعداد" والصق القواعد.</div></div>`:''}${body}</main>`}
+function vLogin(){return `<div id="login"><div class="logo">🛡️</div><h1>لوحة التحكم</h1><div class="mut">دخول المدير بس</div>
+ <label>الإيميل</label><input id="em" type="email" autocomplete="username" dir="ltr">
+ <label>الباسورد</label><input id="pw" type="password" autocomplete="current-password" dir="ltr">
+ <div class="row" style="margin-top:14px"><button class="btn sp" data-a="login">دخول</button></div>
+ <div class="mut" style="margin-top:14px">أول مرة؟ <a href="#" data-a="signup">اعمل حساب المدير</a>. الحساب لوحده مش بيدّي صلاحية: الصلاحية بتتفعّل من القواعد اللي بتلصقها في Firebase بنفس الـUID بتاعك.</div>
+ <div class="err" id="le">${esc(ST.err)}</div></div>`}
+const nf=n=>n<0?'غير متاح':new Intl.NumberFormat('ar-EG').format(n);
+function stat(l,v,sub){return `<div class="card"><div class="mut">${l}</div><div class="k">${v}</div>${sub?`<div class="mut">${sub}</div>`:''}</div>`}
+function vOver(){const s=ST.stats;if(!s)return '<div class="card mut">بحمّل...</div>';
+  let h=`<h2>الشات</h2><div class="grid">${stat('كل المستخدمين',nf(s.users))}${stat('نشطين آخر 24 ساعة',nf(s.a1),'من '+nf(s.users))}${stat('نشطين آخر 7 أيام',nf(s.a7))}${stat('نشطين آخر 30 يوم',nf(s.a30))}${stat('المحادثات',nf(s.chats),nf(s.groups)+' مجموعة')}${stat('كل الرسايل',nf(s.msgs))}${stat('الحالات (24 س)',nf(s.stories))}${stat('المحظورين',nf(s.banned))}</div>`;
+  h+=`<h2 style="margin-top:20px">باقي التطبيقات (تثبيتات مجهولة)</h2><div class="mut" style="margin-bottom:10px">التطبيقات دي مفيهاش حسابات. العدد من إشارة مجهولة بتتبعتها التطبيقات (من غير أي بيانات شخصية) بعد ما تتحدّث لنسخة فيها الإشارة.</div><div class="grid">`;
+  for(const a of APPS.filter(x=>x[0]!=='chat')){const d=(ST.devs||[]).filter(x=>x.app===a[0]);const act=d.filter(x=>Date.now()-x.ts<864e5).length;
+    h+=`<div class="card"><div class="row"><span style="font-size:22px">${a[2]}</span><b>${a[1]}</b></div><div class="k">${nf(d.length)}</div><div class="mut">تثبيتات مرصودة · ${nf(act)} نشط اليوم</div></div>`}
+  return h+'</div>'}
+function userRow(u){const b=ST.bans[u._id];const on=Date.now()-(u.lastSeen||0)<3e5;
+  return `<tr data-u="${esc(u._id)}"><td><div class="row"><span class="av">${esc((u.display||u.username||'?').slice(0,1))}</span><div><b>${esc(u.display||'—')}</b><div class="mut">@${esc(u.username||'?')}</div></div></div></td>
+  <td class="hide-s"><span class="pill ${on?'ok':''}">${on?'أونلاين':ago(u.lastSeen)}</span></td><td>${b?'<span class="pill bad">محظور</span>':'<span class="pill ok">شغّال</span>'}</td>
+  <td><button class="btn sec sm" data-open="${esc(u._id)}">فتح</button></td></tr>`}
+function filtered(){const q=ST.q.trim().toLowerCase();return ST.users.filter(u=>(!q||((u.display||'')+' '+(u.username||'')+' '+u._id).toLowerCase().includes(q))&&(ST.filt==='all'||(ST.filt==='banned'&&ST.bans[u._id])||(ST.filt==='active'&&Date.now()-(u.lastSeen||0)<7*864e5)||(ST.filt==='inactive'&&Date.now()-(u.lastSeen||0)>=30*864e5)))}
+function vUsers(){const L=filtered();return `<div class="card"><div class="row"><input id="uq" placeholder="ابحث بالاسم أو اليوزر أو الـUID" value="${esc(ST.q)}" style="flex:1;min-width:180px"><select id="uf" style="width:auto"><option value="all">الكل</option><option value="active">نشط (7 أيام)</option><option value="inactive">غير نشط (+30 يوم)</option><option value="banned">محظور</option></select></div>
+ <div class="mut" style="margin:8px 0">${nf(L.length)} من ${nf(ST.users.length)}</div><table><tbody>${L.slice(0,200).map(userRow).join('')||'<tr><td class="mut">مفيش نتائج</td></tr>'}</tbody></table>${L.length>200?'<div class="mut">أول 200 بس، استخدم البحث</div>':''}</div>`}
+function vApps(){const a=APPS.find(x=>x[0]===ST.cfgApp);const c=ST.cfg[ST.cfgApp]||{};const d=(ST.devs||[]).filter(x=>x.app===a[0]);const vers={};d.forEach(x=>vers[x.ver]=(vers[x.ver]||0)+1);const mx=Math.max(1,...Object.values(vers));
+  return `<div class="card"><div class="row" style="flex-wrap:wrap">${APPS.map(x=>`<button class="btn ${x[0]===a[0]?'':'sec'} sm" data-app="${x[0]}">${x[2]} ${x[1]}</button>`).join('')}</div></div>
+  <div class="card"><h2>${a[2]} ${a[1]}</h2><div class="mut">${a[3]}</div>
+  <h3 style="margin-top:16px">إعلان داخل التطبيق</h3><div class="sw"><button class="tg ${c.ann_on?'on':''}" data-tg="ann_on"></button><span>${c.ann_on?'شغّال':'مقفول'}</span></div>
+  <label>العنوان</label><input id="ann_title" value="${esc(c.ann_title||'')}"><label>النص</label><textarea id="ann_text">${esc(c.ann_text||'')}</textarea>
+  <h3 style="margin-top:16px">تحديث إجباري</h3><div class="mut">أي نسخة كودها أقل من الرقم ده بتتقفل لحد ما تتحدّث.</div><div class="sw"><button class="tg ${c.force_on?'on':''}" data-tg="force_on"></button><span>${c.force_on?'شغّال':'مقفول'}</span></div>
+  <label>أقل versionCode مسموح</label><input id="minCode" type="number" value="${esc(c.minCode||'')}" dir="ltr"><label>رسالة التحديث</label><input id="force_msg" value="${esc(c.force_msg||'')}">
+  <h3 style="margin-top:16px">وضع الصيانة</h3><div class="sw"><button class="tg ${c.maint_on?'on':''}" data-tg="maint_on"></button><span>${c.maint_on?'شغّال: التطبيق بيعرض الرسالة':'مقفول'}</span></div>
+  <label>رسالة الصيانة</label><input id="maint_msg" value="${esc(c.maint_msg||'')}">
+  <div class="row" style="margin-top:16px"><button class="btn" data-a="savecfg">حفظ</button><span class="mut">${c.updated?'آخر تعديل: '+ago(c.updated)+' فاتت':''}</span></div></div>
+  ${a[0]!=='chat'?`<div class="card"><h3>النسخ المثبّتة</h3>${Object.keys(vers).length?Object.entries(vers).sort((x,y)=>y[1]-x[1]).map(([v,n])=>`<div class="row" style="margin:6px 0"><b style="width:60px;direction:ltr">${esc(v)}</b><div class="bar sp"><i style="width:${n/mx*100}%"></i></div><span>${n}</span></div>`).join(''):'<div class="mut">لسه مفيش إشارات من التطبيق ده.</div>'}</div>`:''}`}
+function vSetup(){const r=rulesText(ST.uid);return `<div class="card"><h2>1) الـUID بتاعك</h2><div class="mut">ده الرقم اللي بيعرّف حساب المدير. القواعد بتدّي الصلاحية لده بس.</div><pre style="max-height:none;margin-top:8px">${esc(ST.uid)}</pre></div>
+ <div class="card"><h2>2) الصق القواعد في Firebase</h2><div class="mut">Firebase Console > Firestore Database > Rules. امسح القديم والصق ده واضغط Publish. القواعد دي بتستبدل اللي عندك: بتحافظ على الشات زي ما هو وبتضيف الحظر والإعدادات والإحصائيات.</div>
+  <div class="row" style="margin:10px 0"><button class="btn" data-a="copyrules">نسخ القواعد</button><a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="https://console.firebase.google.com/project/${CFG.project}/firestore/rules">فتح صفحة Rules</a></div><pre>${esc(r)}</pre></div>
+ <div class="card"><h3>ملاحظات صريحة</h3><ul class="mut" style="line-height:1.9;padding-inline-start:18px"><li>الحظر بيتنفّذ من القواعد نفسها: المحظور مش هيقدر يقرأ أو يكتب أي حاجة في الشات حتى لو فتح النسخة القديمة.</li><li>حذف المستخدم بيمسح بروفايله وحالاته ويوزره. حساب الدخول نفسه (Auth) مش بيتمسح من هنا (ده بيحتاج سيرفر أو Firebase Console). لو عايز تمنعه نهائياً استخدم الحظر.</li><li>القواعد بتسمح لك كمدير تقرأ المحادثات عشان العدّ والإشراف. اللوحة مبتعرضش نصوص الرسايل، بس الصلاحية موجودة. لو عايز تلغيها شيل السطور اللي فيها <b>isAdmin()</b> من chats و messages.</li><li>كل ده على الخطة المجانية (Spark). مفيش Blaze.</li></ul></div>`}
+function render(){
+  if(!ST.user){root.innerHTML=vLogin();return}
+  const v={over:vOver,users:vUsers,apps:vApps,setup:vSetup}[ST.tab]();root.innerHTML=shell(v)}
+async function load(){ST.err='';try{
+  const r=await Promise.allSettled([API.stats(),API.users(),API.bans(),API.devices(),API.cfgGet()]);
+  if(r[0].status==='fulfilled')ST.stats=r[0].value;if(r[1].status==='fulfilled')ST.users=r[1].value;if(r[2].status==='fulfilled')ST.bans=r[2].value;if(r[3].status==='fulfilled')ST.devs=r[3].value;if(r[4].status==='fulfilled')ST.cfg=r[4].value;
+  const f=r.find(x=>x.status==='rejected');if(f)ST.err=f.reason.message;if(!ST.stats)ST.stats={users:0,a1:0,a7:0,a30:0,chats:0,groups:0,msgs:-1,stories:0,banned:0}}catch(e){ST.err=e.message}render()}
+function modal(html){const m=document.createElement('div');m.className='modal';m.innerHTML='<div>'+html+'</div>';m.addEventListener('click',e=>{if(e.target===m)m.remove()});document.body.appendChild(m);return m}
+async function openUser(id){const u=ST.users.find(x=>x._id===id);if(!u)return;const b=ST.bans[id];
+  const m=modal(`<div class="row"><span class="av" id="mav" style="width:56px;height:56px;font-size:22px">${esc((u.display||u.username||'?').slice(0,1))}</span><div><h2 style="margin:0">${esc(u.display||'—')}</h2><div class="mut">@${esc(u.username||'?')}</div></div></div>
+  <div class="mut" style="margin:10px 0;line-height:1.9">آخر ظهور: ${u.lastSeen?new Date(u.lastSeen).toLocaleString('ar-EG'):'مفيش'} (${ago(u.lastSeen)})<br>الحالة: ${b?'محظور'+(b.reason?' · '+esc(b.reason):''):'شغّال'}<br><span dir="ltr" style="word-break:break-all">UID: ${esc(u._id)}</span><br><span id="mab"></span></div>
+  ${b?'':'<label>سبب الحظر (اختياري)</label><input id="breason">'}
+  <div class="row" style="margin-top:14px">${b?'<button class="btn" data-x="unban">رفع الحظر</button>':'<button class="btn red" data-x="ban">حظر</button>'}<button class="btn sec" data-x="del">حذف البيانات</button><button class="btn sec" data-x="close">إغلاق</button></div>`);
+  API.photo(id).then(p=>{const av=$('#mav',m);if(p.photo&&av){av.innerHTML='<img src="data:image/jpeg;base64,'+p.photo+'">'}const ab=$('#mab',m);if(ab&&p.about)ab.textContent='النبذة: '+p.about}).catch(()=>{});
+  m.addEventListener('click',async e=>{const x=e.target.dataset.x;if(!x)return;
+   try{if(x==='close'){m.remove();return}
+    if(x==='ban'){await API.ban(id,($('#breason',m)||{}).value||'');ST.bans[id]={_id:id,reason:($('#breason',m)||{}).value||'',ts:Date.now()};toast('اتحظر');m.remove();render()}
+    if(x==='unban'){await API.unban(id);delete ST.bans[id];toast('اتفك الحظر');m.remove();render()}
+    if(x==='del'){if(!confirm('تمسح بروفايل '+(u.display||u.username)+' وحالاته ويوزره؟ (حساب الدخول مش هيتمسح، استخدم الحظر لو عايز تمنعه)'))return;await API.delUser(u);ST.users=ST.users.filter(y=>y._id!==id);toast('اتمسح');m.remove();render()}}
+   catch(err){toast(err.message)}})}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-tab],[data-a],[data-open],[data-app],[data-tg]');if(!t)return;const d=t.dataset;
+  if(d.tab){ST.tab=d.tab;render();return}
+  if(d.open){openUser(d.open);return}
+  if(d.app){ST.cfgApp=d.app;render();return}
+  if(d.tg){const c=ST.cfg[ST.cfgApp]=ST.cfg[ST.cfgApp]||{};c[d.tg]=!c[d.tg];render();return}
+  if(d.a==='out'){TOK=RTOK=null;ST.user=null;render();return}
+  if(d.a==='copyrules'){navigator.clipboard.writeText(rulesText(ST.uid)).then(()=>toast('اتنسخت'),()=>toast('انسخها يدوي من الصندوق'));return}
+  if(d.a==='savecfg'){const c=ST.cfg[ST.cfgApp]=ST.cfg[ST.cfgApp]||{};const g=i=>($('#'+i)||{}).value||'';
+    const o={ann_on:!!c.ann_on,ann_title:g('ann_title'),ann_text:g('ann_text'),force_on:!!c.force_on,minCode:Number(g('minCode'))||0,force_msg:g('force_msg'),maint_on:!!c.maint_on,maint_msg:g('maint_msg'),updated:Date.now()};
+    if(o.ann_on&&(o.ann_title!==c.ann_title||o.ann_text!==c.ann_text||!c.ann_id))o.ann_id=String(Date.now());
+    try{await API.cfgSet(ST.cfgApp,o);Object.assign(c,o);toast('اتحفظ');render()}catch(err){toast(err.message)}return}
+  if(d.a==='login'||d.a==='signup'){e.preventDefault();const em=$('#em').value.trim(),pw=$('#pw').value;if(!em||!pw){$('#le').textContent='اكتب الإيميل والباسورد';return}
+    try{const u=await API.login(em,pw,d.a==='signup');ST.user=u;ST.uid=u.uid;ST.err='';ST.tab='over';render();load()}catch(err){$('#le').textContent=err.message}}
+});
+document.addEventListener('input',e=>{if(e.target.id==='uq'){ST.q=e.target.value;const p=e.target.selectionStart;render();const n=$('#uq');if(n){n.focus();n.setSelectionRange(p,p)}}});
+document.addEventListener('change',e=>{if(e.target.id==='uf'){ST.filt=e.target.value;render();$('#uf').value=ST.filt}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&ST.user===null&&(e.target.id==='pw'||e.target.id==='em'))document.querySelector('[data-a=login]').click()});
+if(DEMO){API.login().then(u=>{ST.user=u;ST.uid=u.uid;const m=location.search.match(/tab=(\w+)/);if(m)ST.tab=m[1];const ap=location.search.match(/app=(\w+)/);if(ap)ST.cfgApp=ap[1];render();load()})}else render();
+</script></body></html>
