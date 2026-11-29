@@ -60,7 +60,7 @@ const APPS=[['chat','الشات','💬','com.ahmed.chat'],['iptv','IPTV','📺',
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEMO=/[?&]demo=1/.test(location.search);
-const ST={tab:'over',user:null,uid:'',users:[],q:'',filt:'all',stats:null,devs:null,cfg:{},cfgApp:'chat',bans:{},err:'',role:'admin',reports:[],groups:[],bcs:[],logs:[],badges:{},hist:[],lastSnap:0};
+const ST={tab:'over',user:null,uid:'',users:[],q:'',filt:'all',stats:null,devs:null,cfg:{},cfgApp:'chat',bans:{},err:'',role:'admin',reports:[],groups:[],bcs:[],logs:[],badges:{},hist:[],lastSnap:0,appu:{}};
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
 function ago(ms){if(!ms)return 'مفيش';const s=(Date.now()-ms)/1000;if(s<90)return 'دلوقتي';if(s<3600)return Math.round(s/60)+' د';if(s<86400)return Math.round(s/3600)+' س';return Math.round(s/86400)+' يوم'}
 /* ---------- Firestore REST helpers ---------- */
@@ -117,6 +117,8 @@ function rulesText(uid){return RULES_T.replace("__UID__",uid||"ADMIN_UID")}
 /* ===== phase 2 API ===== */
 const CHATOFF=[['off_calls','المكالمات'],['off_files','المرفقات (صور وملفات ومكان)'],['off_stories','الحالات'],['off_groups','إنشاء مجموعات'],['off_signup','التسجيل الجديد']];
 Object.assign(REAL,{
+ async appUsers(){const o={};const D=864e5;for(const a of APPS.filter(x=>x[0]!=='chat')){const f='app_'+a[0];const q={from:[{collectionId:'users'}]};
+  const reg=await countQ(Object.assign({},q,{where:fil(f,'GREATER_THAN',0)})).catch(()=>-1);const a1=reg>0?await countQ(Object.assign({},q,{where:fil(f,'GREATER_THAN',Date.now()-D)})).catch(()=>-1):0;o[a[0]]={reg,a1}}return o},
  async role(uid){try{await runQ({from:[{collectionId:'adminlog'}],limit:1});return 'admin'}catch(e){}
   try{const d=await fs('/badges/'+uid);if(docOut(d).mod===true)return 'mod'}catch(e){}return 'none'},
  async reports(){return runQ({from:[{collectionId:'reports'}],orderBy:[{field:{fieldPath:'ts'},direction:'DESCENDING'}],limit:200})},
@@ -149,6 +151,7 @@ const DR=[{_id:'r1',by:'sarauid',tname:'يوسف',target:'youssefuid',reason:'س
 const DG=[{_id:'g1',gname:'شلة الشغل',members:['a','b','c','d'],lastTs:NOW-36e5},{_id:'g2',gname:'العيلة',members:['a','b','c','d','e','f'],lastTs:NOW-864e5*2}];
 let DBAD={sarauid:{verified:true},ahmeduid:{verified:true,mod:true}};let DLOG=[{_id:'l1',ts:NOW-6e5,by:'DEMO',action:'ban',detail:'youssefuid سبام'},{_id:'l2',ts:NOW-864e5,by:'DEMO',action:'broadcast',detail:'للكل: تحديث جديد'}];let DBC=[{_id:'b1',ts:NOW-864e5,title:'أهلا',text:'نزلنا تحديث جديد'}];
 if(DEMO)Object.assign(DEMOAPI,{
+ async appUsers(){return{iptv:{reg:3,a1:1},billiards:{reg:2,a1:1},vsaver:{reg:5,a1:2},couplegames:{reg:4,a1:1},waconnect:{reg:0,a1:0}}},
  async role(){return 'admin'},async reports(){return DR},async setReport(i,s){const r=DR.find(x=>x._id===i);if(r)r.status=s},async delReport(i){const k=DR.findIndex(x=>x._id===i);if(k>=0)DR.splice(k,1)},
  async groups(){return DG},async delGroup(i){const k=DG.findIndex(x=>x._id===i);if(k>=0)DG.splice(k,1);return 0},async rmMember(i,m){const g=DG.find(x=>x._id===i);if(g)g.members=m},
  async broadcast(to,t,x){DBC.unshift({_id:'b'+Date.now(),ts:Date.now(),title:t,text:x})},async broadcasts(){return DBC},async delBroadcast(i){DBC=DBC.filter(x=>x._id!==i)},
@@ -206,9 +209,9 @@ const nf=n=>n<0?'غير متاح':new Intl.NumberFormat('ar-EG').format(n);
 function stat(l,v,sub){return `<div class="card"><div class="mut">${l}</div><div class="k">${v}</div>${sub?`<div class="mut">${sub}</div>`:''}</div>`}
 function vOver(){const s=ST.stats;if(!s)return '<div class="card mut">بحمّل...</div>';
   let h=`<h2>الشات</h2><div class="grid">${stat('كل المستخدمين',nf(s.users))}${stat('نشطين آخر 24 ساعة',nf(s.a1),'من '+nf(s.users))}${stat('نشطين آخر 7 أيام',nf(s.a7))}${stat('نشطين آخر 30 يوم',nf(s.a30))}${stat('المحادثات',nf(s.chats),nf(s.groups)+' مجموعة')}${stat('كل الرسايل',nf(s.msgs))}${stat('الحالات (24 س)',nf(s.stories))}${stat('المحظورين',nf(s.banned))}</div>`;
-  h+=`<h2 style="margin-top:20px">باقي التطبيقات (تثبيتات مجهولة)</h2><div class="mut" style="margin-bottom:10px">التطبيقات دي مفيهاش حسابات. العدد من إشارة مجهولة بتتبعتها التطبيقات (من غير أي بيانات شخصية) بعد ما تتحدّث لنسخة فيها الإشارة.</div><div class="grid">`;
+  h+=`<h2 style="margin-top:20px">باقي التطبيقات (تثبيتات مجهولة)</h2><div class="mut" style="margin-bottom:10px">الحساب في التطبيقات دي اختياري. التثبيتات من إشارة مجهولة بتتبعتها التطبيقات (من غير أي بيانات شخصية) بعد ما تتحدّث لنسخة فيها الإشارة.</div><div class="grid">`;
   for(const a of APPS.filter(x=>x[0]!=='chat')){const d=(ST.devs||[]).filter(x=>x.app===a[0]);const act=d.filter(x=>Date.now()-x.ts<864e5).length;
-    h+=`<div class="card"><div class="row"><span style="font-size:22px">${a[2]}</span><b>${a[1]}</b></div><div class="k">${nf(d.length)}</div><div class="mut">تثبيتات مرصودة · ${nf(act)} نشط اليوم</div></div>`}
+    h+=`<div class="card"><div class="row"><span style="font-size:22px">${a[2]}</span><b>${a[1]}</b></div><div class="k">${nf(d.length)}</div><div class="mut">تثبيتات مرصودة · ${nf(act)} نشط اليوم</div>${ST.appu[a[0]]&&ST.appu[a[0]].reg>=0?`<div class="mut" style="margin-top:4px">مسجلين بحساب: <b>${nf(ST.appu[a[0]].reg)}</b> · نشط اليوم: ${nf(ST.appu[a[0]].a1)}</div>`:''}</div>`}
   return h+'</div>'+chartsHtml()}
 const bdg=id=>{const b=ST.badges[id];return b?(b.verified?' ✔':'')+(b.mod?' 🛡':''):''};
 function userRow(u){const b=ST.bans[u._id];const on=Date.now()-(u.lastSeen||0)<3e5;
@@ -240,8 +243,8 @@ function render(){
 async function load(full){ST.err='';try{
   if(ST.role==='none'){ST.err='الحساب ده مش مدير ولا مشرف. الصق القواعد بالـUID بتاعك من تبويب الإعداد.';ST.tab='setup';render();return}
   const mod=ST.role==='mod';
-  const jobs=mod?[API.users(),API.bans(),API.reports(),API.badges()]:[API.stats(),API.users(),API.bans(),API.devices(),API.cfgGet(),API.badges(),API.reports(),API.groups(),API.broadcasts(),API.logs(),API.hist()];
-  const r=await Promise.allSettled(jobs);const g=k=>r[k]&&r[k].status==='fulfilled'?r[k].value:undefined;
+  const AU=mod?null:API.appUsers().catch(()=>({}));const jobs=mod?[API.users(),API.bans(),API.reports(),API.badges()]:[API.stats(),API.users(),API.bans(),API.devices(),API.cfgGet(),API.badges(),API.reports(),API.groups(),API.broadcasts(),API.logs(),API.hist()];
+  const r=await Promise.allSettled(jobs);if(AU)ST.appu=await AU;const g=k=>r[k]&&r[k].status==='fulfilled'?r[k].value:undefined;
   if(mod){if(g(0))ST.users=g(0);if(g(1))ST.bans=g(1);if(g(2))ST.reports=g(2);if(g(3))ST.badges=g(3)}
   else{if(g(0))ST.stats=g(0);if(g(1))ST.users=g(1);if(g(2))ST.bans=g(2);if(g(3))ST.devs=g(3);if(g(4))ST.cfg=g(4);if(g(5))ST.badges=g(5);if(g(6))ST.reports=g(6);if(g(7))ST.groups=g(7);if(g(8))ST.bcs=g(8);if(g(9))ST.logs=g(9);if(g(10))ST.hist=g(10)}
   if(!ST.users.length||!ST.users.some(u=>u.lastSeen))ST.usersT=0;else ST.usersT=Math.max(...ST.users.map(u=>u.lastSeen||0));
@@ -251,7 +254,7 @@ async function load(full){ST.err='';try{
   }catch(e){ST.err=e.message}render()}
 async function tick(){if(document.hidden||!ST.user||document.querySelector('.modal')||ST.role==='none')return;
   const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
-  try{if(ST.tab==='over'){ST.stats=await API.stats();ST.devs=await API.devices();ST.hist=await API.hist()}
+  try{if(ST.tab==='over'){ST.stats=await API.stats();ST.devs=await API.devices();ST.appu=await API.appUsers();ST.hist=await API.hist()}
    else if(ST.tab==='users'){const ch=await API.usersSince(ST.usersT||0);if(ch.length){const mp=new Map(ST.users.map(u=>[u._id,u]));ch.forEach(u=>mp.set(u._id,Object.assign(mp.get(u._id)||{},u)));ST.users=[...mp.values()].sort((x,y)=>(y.lastSeen||0)-(x.lastSeen||0));ST.usersT=Math.max(...ST.users.map(u=>u.lastSeen||0))}ST.bans=await API.bans()}
    else if(ST.tab==='reports')ST.reports=await API.reports();else if(ST.tab==='groups')ST.groups=await API.groups();else if(ST.tab==='log')ST.logs=await API.logs();else return;
    ST.err='';render()}catch(e){}}
