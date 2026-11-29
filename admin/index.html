@@ -60,7 +60,7 @@ const APPS=[['chat','الشات','💬','com.ahmed.chat'],['iptv','IPTV','📺',
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEMO=/[?&]demo=1/.test(location.search);
-const ST={tab:'over',user:null,uid:'',users:[],q:'',filt:'all',stats:null,devs:null,cfg:{},cfgApp:'chat',bans:{},err:''};
+const ST={tab:'over',user:null,uid:'',users:[],q:'',filt:'all',stats:null,devs:null,cfg:{},cfgApp:'chat',bans:{},err:'',role:'admin',reports:[],groups:[],bcs:[],logs:[],badges:{},hist:[],lastSnap:0};
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
 function ago(ms){if(!ms)return 'مفيش';const s=(Date.now()-ms)/1000;if(s<90)return 'دلوقتي';if(s<3600)return Math.round(s/60)+' د';if(s<86400)return Math.round(s/3600)+' س';return Math.round(s/86400)+' يوم'}
 /* ---------- Firestore REST helpers ---------- */
@@ -86,7 +86,7 @@ const REAL={
  async stats(){const now=Date.now(),D=864e5;const U=n=>({from:[{collectionId:n}]});const w=(c,f)=>Object.assign(U(c),{where:f});
   const [users,a1,a7,a30,chats,groups,msgs,stories,banned]=await Promise.all([countQ(U('users')),countQ(w('users',fil('lastSeen','GREATER_THAN',now-D))),countQ(w('users',fil('lastSeen','GREATER_THAN',now-7*D))),countQ(w('users',fil('lastSeen','GREATER_THAN',now-30*D))),countQ(U('chats')),countQ(w('chats',fil('group','EQUAL',true))),countQ({from:[{collectionId:'messages',allDescendants:true}]}).catch(()=>-1),countQ(w('stories',fil('ts','GREATER_THAN',now-D))),countQ(U('bans'))]);
   return{users,a1,a7,a30,chats,groups,msgs,stories,banned}},
- async users(){const out=[];for(let off=0;off<2000;off+=200){const p=await runQ({from:[{collectionId:'users'}],select:{fields:['username','display','about','lastSeen'].map(f=>({fieldPath:f}))},orderBy:[{field:{fieldPath:'lastSeen'},direction:'DESCENDING'}],limit:200,offset:off});out.push(...p);if(p.length<200)break}return out},
+ async users(){return runQ({from:[{collectionId:'users'}],select:{fields:['username','display','about','lastSeen','created','ver'].map(f=>({fieldPath:f}))},orderBy:[{field:{fieldPath:'lastSeen'},direction:'DESCENDING'}],limit:1000})},
  async photo(uid){const d=await fs('/users/'+uid+'?mask.fieldPaths=photo&mask.fieldPaths=about&mask.fieldPaths=display');return docOut(d)},
  async bans(){const b=await runQ({from:[{collectionId:'bans'}],limit:500});return Object.fromEntries(b.map(x=>[x._id,x]))},
  async ban(uid,reason){await fs('/bans/'+uid,{method:'PATCH',body:JSON.stringify({fields:{ts:toFS(Date.now()),reason:toFS(reason||''),by:toFS(ST.uid)}})})},
@@ -99,7 +99,7 @@ const REAL={
 };
 /* ---------- demo API (sample data, nothing real) ---------- */
 const NOW=Date.now();
-const DEMOU=[['ahmed','أحمد خالد','ahmed_k',NOW-120000],['sara','سارة','sara22',NOW-3600e3*3],['omar','عمر','omar.m',NOW-864e5*2],['mona','منى','mona_h',NOW-864e5*9],['youssef','يوسف','yos',NOW-864e5*40],['nour','نور','nour',NOW-300000],['hady','هادي','hady99',NOW-864e5*5]].map(x=>({_id:x[0]+'uid',display:x[1],username:x[2],lastSeen:x[3],about:'—'}));
+let i0=0;const DEMOU=[['ahmed','أحمد خالد','ahmed_k',NOW-120000],['sara','سارة','sara22',NOW-3600e3*3],['omar','عمر','omar.m',NOW-864e5*2],['mona','منى','mona_h',NOW-864e5*9],['youssef','يوسف','yos',NOW-864e5*40],['nour','نور','nour',NOW-300000],['hady','هادي','hady99',NOW-864e5*5]].map(x=>({_id:x[0]+'uid',display:x[1],username:x[2],lastSeen:x[3],about:'—',created:NOW-864e5*(i0++*2+1),ver:'3.2'}));
 const DEMOCFG={chat:{ann_on:true,ann_id:'a1',ann_title:'تحديث جديد',ann_text:'نزّلنا مكالمات صوت وفيديو. حدّث التطبيق.',minCode:15,force_on:false,maint_on:false},vsaver:{ann_on:false}};
 let DEMOBANS={yosuid:{_id:'youssefuid',reason:'سبام',ts:NOW-864e5}};DEMOBANS={youssefuid:{_id:'youssefuid',reason:'سبام',ts:NOW-864e5}};
 const DEMOAPI={
@@ -112,65 +112,88 @@ const DEMOAPI={
 };
 const API=DEMO?DEMOAPI:REAL;
 /* ---------- rules text ---------- */
-function rulesText(uid){return `rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    function signed(){ return request.auth != null; }
-    function isAdmin(){ return request.auth != null && request.auth.uid == '${uid||'ADMIN_UID'}'; }
-    function ok(){ return signed() && !exists(/databases/$(database)/documents/bans/$(request.auth.uid)); }
+const RULES_T="rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    function signed(){ return request.auth != null; }\n    function isAdmin(){ return request.auth != null && request.auth.uid == '__UID__'; }\n    function ok(){ return signed() && !exists(/databases/$(database)/documents/bans/$(request.auth.uid)); }\n    function isMod(){ return signed()\n      && exists(/databases/$(database)/documents/badges/$(request.auth.uid))\n      && get(/databases/$(database)/documents/badges/$(request.auth.uid)).data.mod == true; }\n\n    match /users/{u} {\n      allow read: if ok() || isAdmin();\n      allow write: if (ok() && request.auth.uid == u) || isAdmin();\n    }\n    match /usernames/{n} {\n      allow read: if ok() || isAdmin();\n      allow create: if ok() && request.resource.data.uid == request.auth.uid;\n      allow delete: if isAdmin();\n    }\n    match /stories/{s} {\n      allow read: if ok() || isAdmin();\n      allow create: if ok() && request.resource.data.uid == request.auth.uid;\n      allow delete: if (ok() && resource.data.uid == request.auth.uid) || isAdmin();\n      allow update: if ok() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['v']);\n    }\n    match /chats/{c} {\n      allow read, update: if (ok() && request.auth.uid in resource.data.members) || isAdmin();\n      allow create: if ok() && request.auth.uid in request.resource.data.members;\n      allow delete: if isAdmin();\n      match /messages/{m} {\n        allow read, create, update: if ok()\n          && request.auth.uid in get(/databases/$(database)/documents/chats/$(c)).data.members;\n        allow delete: if isAdmin();\n      }\n    }\n    // admin-only counting and cleanup of all messages (collection group)\n    match /{path=**}/messages/{m} {\n      allow read, delete: if isAdmin();\n    }\n    // bans: admin and moderators write; the banned user can read their own\n    match /bans/{u} {\n      allow read: if isAdmin() || isMod() || (signed() && request.auth.uid == u);\n      allow write: if isAdmin() || isMod();\n    }\n    // per-app settings (announcement, forced update, maintenance, feature switches)\n    match /appconfig/{a} {\n      allow read: if true;\n      allow write: if isAdmin();\n    }\n    // anonymous installs counter (no personal data)\n    match /devices/{d} {\n      allow create, update: if request.resource.data.keys().hasOnly(['app','ver','ts'])\n        && request.resource.data.app is string && request.resource.data.app.size() < 20\n        && request.resource.data.ver is string && request.resource.data.ver.size() < 12\n        && request.resource.data.ts is int;\n      allow read, delete: if isAdmin();\n    }\n    // user reports: any signed-in user files one, admin and moderators review\n    match /reports/{r} {\n      allow create: if ok() && request.resource.data.by == request.auth.uid\n        && request.resource.data.keys().hasOnly(['by','target','tname','reason','ts','status']);\n      allow read, update, delete: if isAdmin() || isMod();\n    }\n    // broadcast messages to everyone, and private messages to one user\n    match /broadcasts/{b} {\n      allow read: if ok() || isAdmin();\n      allow write: if isAdmin();\n    }\n    match /inbox/{u}/items/{i} {\n      allow read, delete: if (ok() && request.auth.uid == u) || isAdmin();\n      allow create, update: if isAdmin();\n    }\n    // verified badge and moderator flags\n    match /badges/{u} {\n      allow read: if ok() || isAdmin();\n      allow write: if isAdmin();\n    }\n    // admin action log\n    match /adminlog/{l} {\n      allow create: if (isAdmin() || isMod()) && request.resource.data.by == request.auth.uid;\n      allow read: if isAdmin();\n    }\n    // daily stats snapshots for the growth chart\n    match /stats/{d} {\n      allow read, write: if isAdmin();\n    }\n  }\n}\n";
+function rulesText(uid){return RULES_T.replace("__UID__",uid||"ADMIN_UID")}
+/* ===== phase 2 API ===== */
+const CHATOFF=[['off_calls','المكالمات'],['off_files','المرفقات (صور وملفات ومكان)'],['off_stories','الحالات'],['off_groups','إنشاء مجموعات'],['off_signup','التسجيل الجديد']];
+Object.assign(REAL,{
+ async role(uid){try{await runQ({from:[{collectionId:'adminlog'}],limit:1});return 'admin'}catch(e){}
+  try{const d=await fs('/badges/'+uid);if(docOut(d).mod===true)return 'mod'}catch(e){}return 'none'},
+ async reports(){return runQ({from:[{collectionId:'reports'}],orderBy:[{field:{fieldPath:'ts'},direction:'DESCENDING'}],limit:200})},
+ async setReport(id,status){await fs('/reports/'+id+'?updateMask.fieldPaths=status',{method:'PATCH',body:JSON.stringify({fields:{status:toFS(status)}})})},
+ async delReport(id){await fs('/reports/'+id,{method:'DELETE'})},
+ async groups(){return runQ({from:[{collectionId:'chats'}],where:fil('group','EQUAL',true),limit:300})},
+ async delGroup(id){let n=0;for(let i=0;i<10;i++){const ms=await fs('/chats/'+id+':runQuery',{method:'POST',body:JSON.stringify({structuredQuery:{from:[{collectionId:'messages'}],select:{fields:[{fieldPath:'ts'}]},limit:300}})});
+   const ds=ms.filter(x=>x.document);if(!ds.length)break;for(const x of ds){await fs('/'+x.document.name.split('/documents/')[1],{method:'DELETE'});n++}}
+   await fs('/chats/'+id,{method:'DELETE'});return n},
+ async rmMember(id,members){await fs('/chats/'+id+'?updateMask.fieldPaths=members',{method:'PATCH',body:JSON.stringify({fields:{members:toFS(members)}})})},
+ async broadcast(to,title,text){const id=String(Date.now());const f={ts:toFS(Date.now()),title:toFS(title),text:toFS(text),by:toFS(ST.uid)};
+   await fs(to==='all'?'/broadcasts?documentId='+id:'/inbox/'+to+'/items?documentId='+id,{method:'POST',body:JSON.stringify({fields:f})})},
+ async broadcasts(){return runQ({from:[{collectionId:'broadcasts'}],orderBy:[{field:{fieldPath:'ts'},direction:'DESCENDING'}],limit:30})},
+ async delBroadcast(id){await fs('/broadcasts/'+id,{method:'DELETE'})},
+ async badges(){const b=await runQ({from:[{collectionId:'badges'}],limit:500});return Object.fromEntries(b.map(x=>[x._id,x]))},
+ async setBadge(uid,o){const k=Object.keys(o);await fs('/badges/'+uid+'?'+k.map(x=>'updateMask.fieldPaths='+x).join('&'),{method:'PATCH',body:JSON.stringify({fields:Object.fromEntries(k.map(x=>[x,toFS(o[x])]))})})},
+ async delBadge(uid){await fs('/badges/'+uid,{method:'DELETE'})},
+ async log(action,detail){try{await fs('/adminlog',{method:'POST',body:JSON.stringify({fields:{ts:toFS(Date.now()),by:toFS(ST.uid),action:toFS(action),detail:toFS(String(detail||'').slice(0,300))}})})}catch(e){}},
+ async logs(){return runQ({from:[{collectionId:'adminlog'}],orderBy:[{field:{fieldPath:'ts'},direction:'DESCENDING'}],limit:100})},
+ async snap(s){const d=new Date().toISOString().slice(0,10);await fs('/stats/'+d,{method:'PATCH',body:JSON.stringify({fields:{ts:toFS(Date.now()),users:toFS(s.users),a1:toFS(s.a1),a7:toFS(s.a7),a30:toFS(s.a30),chats:toFS(s.chats),msgs:toFS(s.msgs)}})})},
+ async hist(){return runQ({from:[{collectionId:'stats'}],orderBy:[{field:{fieldPath:'ts'},direction:'DESCENDING'}],limit:30})},
+ async detail(u){const r={};const ud=await fs('/users/'+u+'?mask.fieldPaths=created&mask.fieldPaths=ver&mask.fieldPaths=lastSeen');r.u=docOut(ud);
+   r.chats=await countQ({from:[{collectionId:'chats'}],where:fil('members','ARRAY_CONTAINS',u)}).catch(()=>-1);
+   r.msgs=await countQ({from:[{collectionId:'messages',allDescendants:true}],where:fil('from','EQUAL',u)}).catch(()=>-1);
+   r.reps=await countQ({from:[{collectionId:'reports'}],where:fil('target','EQUAL',u)}).catch(()=>-1);return r},
+ async usersSince(t){return runQ({from:[{collectionId:'users'}],select:{fields:['username','display','about','lastSeen','created','ver'].map(f=>({fieldPath:f}))},where:fil('lastSeen','GREATER_THAN',t),limit:500})}
+});
+const R2=(s)=>({a:s});
+const DR=[{_id:'r1',by:'sarauid',tname:'يوسف',target:'youssefuid',reason:'سبام',ts:NOW-36e5,status:'new'},{_id:'r2',by:'omaruid',tname:'نور',target:'nouruid',reason:'إساءة',ts:NOW-864e5,status:'new'},{_id:'r3',by:'monauid',tname:'هادي',target:'hadyuid',reason:'انتحال',ts:NOW-3*864e5,status:'done'}];
+const DG=[{_id:'g1',gname:'شلة الشغل',members:['a','b','c','d'],lastTs:NOW-36e5},{_id:'g2',gname:'العيلة',members:['a','b','c','d','e','f'],lastTs:NOW-864e5*2}];
+let DBAD={sarauid:{verified:true},ahmeduid:{verified:true,mod:true}};let DLOG=[{_id:'l1',ts:NOW-6e5,by:'DEMO',action:'ban',detail:'youssefuid سبام'},{_id:'l2',ts:NOW-864e5,by:'DEMO',action:'broadcast',detail:'للكل: تحديث جديد'}];let DBC=[{_id:'b1',ts:NOW-864e5,title:'أهلا',text:'نزلنا تحديث جديد'}];
+if(DEMO)Object.assign(DEMOAPI,{
+ async role(){return 'admin'},async reports(){return DR},async setReport(i,s){const r=DR.find(x=>x._id===i);if(r)r.status=s},async delReport(i){const k=DR.findIndex(x=>x._id===i);if(k>=0)DR.splice(k,1)},
+ async groups(){return DG},async delGroup(i){const k=DG.findIndex(x=>x._id===i);if(k>=0)DG.splice(k,1);return 0},async rmMember(i,m){const g=DG.find(x=>x._id===i);if(g)g.members=m},
+ async broadcast(to,t,x){DBC.unshift({_id:'b'+Date.now(),ts:Date.now(),title:t,text:x})},async broadcasts(){return DBC},async delBroadcast(i){DBC=DBC.filter(x=>x._id!==i)},
+ async badges(){return DBAD},async setBadge(u,o){DBAD[u]=Object.assign(DBAD[u]||{},o)},async delBadge(u){delete DBAD[u]},
+ async log(a,d){DLOG.unshift({_id:'x'+Date.now(),ts:Date.now(),by:'DEMO',action:a,detail:d})},async logs(){return DLOG},async snap(){},
+ async hist(){const o=[];for(let i=0;i<14;i++)o.push({_id:'d'+i,ts:NOW-i*864e5,a1:3+((i*5)%4),users:7-Math.floor(i/5),msgs:1400-i*60});return o},
+ async detail(u){return{u:{created:NOW-864e5*11,ver:'3.2',lastSeen:NOW-3e5},chats:4,msgs:312,reps:1}},async usersSince(){return[]}
+});
+/* ===== charts ===== */
+function barChart(vals,labels,color){const mx=Math.max(1,...vals);const w=100/vals.length;
+ return `<svg viewBox="0 0 300 110" style="width:100%;height:auto;direction:ltr"><defs><linearGradient id="gg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FF5E8A"/><stop offset="1" stop-color="#8A4BFF"/></linearGradient></defs>`+vals.map((v,i)=>{const h=v/mx*80;const x=i*300/vals.length;const bw=300/vals.length*0.7;return `<rect x="${x+2}" y="${90-h}" width="${bw}" height="${h}" rx="2" fill="url(#gg)"/>${v?`<text x="${x+2+bw/2}" y="${86-h}" font-size="8" fill="#8E9AB8" text-anchor="middle">${v}</text>`:''}${(i%Math.ceil(vals.length/7)===0)?`<text x="${x+2+bw/2}" y="104" font-size="8" fill="#8E9AB8" text-anchor="middle">${labels[i]}</text>`:''}`}).join('')+'</svg>'}
+function chartsHtml(){const D=864e5;const days=[];for(let i=13;i>=0;i--){const d=new Date(Date.now()-i*D);days.push(d.toISOString().slice(0,10))}
+ const su=days.map(d=>ST.users.filter(u=>u.created&&new Date(u.created).toISOString().slice(0,10)===d).length);
+ const hh=Object.fromEntries((ST.hist||[]).map(h=>[new Date(h.ts).toISOString().slice(0,10),h]));const act=days.map(d=>hh[d]?hh[d].a1:0);
+ const bk=[['دلوقتي',0,3e5],['اليوم',3e5,D],['آخر 7 أيام',D,7*D],['آخر 30',7*D,30*D],['أقدم',30*D,1e15]].map(([l,a,b])=>[l,ST.users.filter(u=>{const x=Date.now()-(u.lastSeen||0);return x>=a&&x<b}).length]);
+ const lb=days.map(d=>d.slice(8));
+ return `<h2 style="margin-top:20px">النمو والنشاط</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+ <div class="card"><b>مسجلين جدد (آخر 14 يوم)</b><div class="mut">الحسابات اللي اتعملت من نسخة 3.2 وطالع بس (الأقدم مفيهاش تاريخ تسجيل)</div>${barChart(su,lb)}</div>
+ <div class="card"><b>نشطين يوميًا</b><div class="mut">بيتسجّل كل ما تفتح اللوحة، فبيتبني مع الوقت</div>${barChart(act,lb)}</div>
+ <div class="card"><b>آخر ظهور للمستخدمين</b>${barChart(bk.map(x=>x[1]),bk.map(x=>x[0]))}</div></div>`}
+/* ===== extra views ===== */
+const ago2=t=>t?new Date(t).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'}):'-';
+function vReports(){const L=ST.reports||[];if(!L.length)return '<div class="card mut">مفيش بلاغات.</div>';
+ return `<div class="card"><h2>البلاغات (${nf(L.filter(r=>r.status!=='done').length)} جديد)</h2><table><tbody>${L.map(r=>`<tr><td><b>${esc(r.tname||r.target)}</b> <span class="pill ${r.status==='done'?'':'warn'}">${esc(r.reason||'')}</span><div class="mut">${ago2(r.ts)} · من ${esc((ST.users.find(u=>u._id===r.by)||{}).username||r.by.slice(0,6))}</div></td>
+ <td style="white-space:nowrap"><button class="btn sec sm" data-open="${esc(r.target)}">المستخدم</button> ${r.status!=='done'?`<button class="btn sm" data-rep="done" data-id="${esc(r._id)}">تمت المراجعة</button>`:''} <button class="btn sec sm" data-rep="del" data-id="${esc(r._id)}">مسح</button></td></tr>`).join('')}</tbody></table></div>`}
+function vGroups(){const L=ST.groups||[];return `<div class="card"><h2>المجموعات (${nf(L.length)})</h2>${L.length?'':'<div class="mut">مفيش مجموعات.</div>'}<table><tbody>${L.map(g=>`<tr><td><b>${esc(g.gname||'مجموعة')}</b><div class="mut">${nf((g.members||[]).length)} عضو · آخر نشاط ${ago(g.lastTs)}</div></td><td><button class="btn sec sm" data-grp="${esc(g._id)}">فتح</button></td></tr>`).join('')}</tbody></table></div>`}
+function openGroup(id){const g=(ST.groups||[]).find(x=>x._id===id);if(!g)return;const un=u=>{const x=ST.users.find(y=>y._id===u);return x?(x.display||x.username)+' (@'+(x.username||'?')+')':u.slice(0,8)};
+ const m=modal(`<h2>${esc(g.gname||'مجموعة')}</h2><div class="mut" style="margin-bottom:8px">الأعضاء (${(g.members||[]).length})</div>${(g.members||[]).map(u=>`<div class="row" style="margin:6px 0"><span class="sp">${esc(un(u))}${g.admin===u?' · أدمن':''}</span><button class="btn sec sm" data-x="rm" data-u="${esc(u)}">إزالة</button></div>`).join('')}
+ <div class="row" style="margin-top:14px"><button class="btn red" data-x="delg">حذف المجموعة بكل رسايلها</button><button class="btn sec" data-x="close">إغلاق</button></div>`);
+ m.addEventListener('click',async e=>{const x=e.target.dataset.x;if(!x)return;try{if(x==='close'){m.remove();return}
+  if(x==='rm'){const u=e.target.dataset.u;if(!confirm('تشيل العضو ده من المجموعة؟'))return;const nm=(g.members||[]).filter(y=>y!==u);await API.rmMember(id,nm);g.members=nm;await API.log('group_remove_member',(g.gname||id)+' '+u);toast('اتشال');m.remove();render()}
+  if(x==='delg'){if(!confirm('تمسح المجموعة '+(g.gname||'')+' وكل رسايلها؟ مفيش رجوع.'))return;toast('بمسح...');const n=await API.delGroup(id);ST.groups=ST.groups.filter(y=>y._id!==id);await API.log('group_delete',(g.gname||id)+' ('+n+' رسالة)');toast('اتمسحت');m.remove();render()}}catch(err){toast(err.message)}})}
+function vBroadcast(){const L=ST.bcs||[];return `<div class="card"><h2>رسالة للمستخدمين</h2><div class="mut">بتظهر جوه الشات كإشعار أول ما المستخدم يفتح التطبيق (الشات 3.2 وطالع). مش إشعار والتطبيق مقفول، ده بيحتاج خدمة مدفوعة.</div>
+ <label>لمين؟</label><select id="bc_to"><option value="all">كل المستخدمين</option>${ST.users.slice(0,400).map(u=>`<option value="${esc(u._id)}">@${esc(u.username||'?')} ${esc(u.display||'')}</option>`).join('')}</select>
+ <label>العنوان</label><input id="bc_t"><label>النص</label><textarea id="bc_x"></textarea><div class="row" style="margin-top:12px"><button class="btn" data-a="sendbc">إرسال</button></div></div>
+ <div class="card"><h3>آخر رسايل للكل</h3>${L.length?'':'<div class="mut">لسه مفيش.</div>'}<table><tbody>${L.map(b=>`<tr><td><b>${esc(b.title||'')}</b><div class="mut">${esc(b.text||'')}</div><div class="mut">${ago2(b.ts)}</div></td><td><button class="btn sec sm" data-bcdel="${esc(b._id)}">مسح</button></td></tr>`).join('')}</tbody></table></div>`}
+function vLog(){const L=ST.logs||[];return `<div class="card"><h2>سجل العمليات</h2>${L.length?'':'<div class="mut">لسه مفيش عمليات.</div>'}<table><tbody>${L.map(l=>`<tr><td><span class="pill">${esc(l.action)}</span> ${esc(l.detail||'')}<div class="mut">${ago2(l.ts)} · ${esc((l.by||'').slice(0,8))}</div></td></tr>`).join('')}</tbody></table></div>`}
+function toCSV(){const q=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"';const rows=[['uid','username','display','created','last_seen','version','banned','verified','moderator']];
+ for(const u of ST.users)rows.push([u._id,u.username,u.display,u.created?new Date(u.created).toISOString():'',u.lastSeen?new Date(u.lastSeen).toISOString():'',u.ver||'',ST.bans[u._id]?'yes':'',(ST.badges[u._id]||{}).verified?'yes':'',(ST.badges[u._id]||{}).mod?'yes':'']);
+ const b=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='users-'+new Date().toISOString().slice(0,10)+'.csv';a.click()}
 
-    match /users/{u} {
-      allow read: if ok() || isAdmin();
-      allow write: if (ok() && request.auth.uid == u) || isAdmin();
-    }
-    match /usernames/{n} {
-      allow read: if ok() || isAdmin();
-      allow create: if ok() && request.resource.data.uid == request.auth.uid;
-      allow delete: if isAdmin();
-    }
-    match /stories/{s} {
-      allow read: if ok() || isAdmin();
-      allow create: if ok() && request.resource.data.uid == request.auth.uid;
-      allow delete: if (ok() && resource.data.uid == request.auth.uid) || isAdmin();
-      allow update: if ok() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['v']);
-    }
-    match /chats/{c} {
-      allow read, update: if (ok() && request.auth.uid in resource.data.members) || isAdmin();
-      allow create: if ok() && request.auth.uid in request.resource.data.members;
-      allow delete: if isAdmin();
-      match /messages/{m} {
-        allow read, create, update: if ok()
-          && request.auth.uid in get(/databases/$(database)/documents/chats/$(c)).data.members;
-      }
-    }
-    // admin-only counting of all messages (collection group)
-    match /{path=**}/messages/{m} {
-      allow read: if isAdmin();
-    }
-    // bans: only the admin writes; the banned user can read their own
-    match /bans/{u} {
-      allow read: if isAdmin() || (signed() && request.auth.uid == u);
-      allow write: if isAdmin();
-    }
-    // per-app settings (announcement, forced update, maintenance): apps read, only admin writes
-    match /appconfig/{a} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    // anonymous installs counter (no personal data)
-    match /devices/{d} {
-      allow create, update: if request.resource.data.keys().hasOnly(['app','ver','ts'])
-        && request.resource.data.app is string && request.resource.data.app.size() < 20
-        && request.resource.data.ver is string && request.resource.data.ver.size() < 12
-        && request.resource.data.ts is int;
-      allow read, delete: if isAdmin();
-    }
-  }
-}`}
 /* ---------- views ---------- */
 const root=$('#app');
 function shell(body){
-  const tabs=[['over','نظرة عامة'],['users','المستخدمين'],['apps','التطبيقات'],['setup','الإعداد']];
+  const tabs=ST.role==='mod'?[['users','المستخدمين'],['reports','البلاغات']]:[['over','نظرة عامة'],['users','المستخدمين'],['reports','البلاغات'+(ST.reports.filter(r=>r.status!=='done').length?' ('+ST.reports.filter(r=>r.status!=='done').length+')':'')],['groups','المجموعات'],['bc','رسائل'],['apps','التطبيقات'],['log','السجل'],['setup','الإعداد']];
   return `${DEMO?'<div class="demo">وضع تجريبي: بيانات وهمية للعرض بس</div>':''}<header><div class="logo" style="width:34px;height:34px;margin:0;font-size:18px;border-radius:10px">🛡️</div><div class="t">لوحة التحكم</div><span class="mut hide-s">${esc(ST.user.email)}</span><button class="btn sec sm" data-a="out">خروج</button></header>
   <nav>${tabs.map(([k,l])=>`<button class="${ST.tab===k?'on':''}" data-tab="${k}">${l}</button>`).join('')}</nav><main>${ST.err?`<div class="card"><div class="err">${esc(ST.err)}</div><div class="mut" style="margin-top:6px">لو الرسالة عن الصلاحية، افتح تبويب "الإعداد" والصق القواعد.</div></div>`:''}${body}</main>`}
 function vLogin(){return `<div id="login"><div class="logo">🛡️</div><h1>لوحة التحكم</h1><div class="mut">دخول المدير بس</div>
@@ -186,13 +209,14 @@ function vOver(){const s=ST.stats;if(!s)return '<div class="card mut">بحمّل
   h+=`<h2 style="margin-top:20px">باقي التطبيقات (تثبيتات مجهولة)</h2><div class="mut" style="margin-bottom:10px">التطبيقات دي مفيهاش حسابات. العدد من إشارة مجهولة بتتبعتها التطبيقات (من غير أي بيانات شخصية) بعد ما تتحدّث لنسخة فيها الإشارة.</div><div class="grid">`;
   for(const a of APPS.filter(x=>x[0]!=='chat')){const d=(ST.devs||[]).filter(x=>x.app===a[0]);const act=d.filter(x=>Date.now()-x.ts<864e5).length;
     h+=`<div class="card"><div class="row"><span style="font-size:22px">${a[2]}</span><b>${a[1]}</b></div><div class="k">${nf(d.length)}</div><div class="mut">تثبيتات مرصودة · ${nf(act)} نشط اليوم</div></div>`}
-  return h+'</div>'}
+  return h+'</div>'+chartsHtml()}
+const bdg=id=>{const b=ST.badges[id];return b?(b.verified?' ✔':'')+(b.mod?' 🛡':''):''};
 function userRow(u){const b=ST.bans[u._id];const on=Date.now()-(u.lastSeen||0)<3e5;
-  return `<tr data-u="${esc(u._id)}"><td><div class="row"><span class="av">${esc((u.display||u.username||'?').slice(0,1))}</span><div><b>${esc(u.display||'—')}</b><div class="mut">@${esc(u.username||'?')}</div></div></div></td>
+  return `<tr data-u="${esc(u._id)}"><td><div class="row"><span class="av">${esc((u.display||u.username||'?').slice(0,1))}</span><div><b>${esc(u.display||'—')}${bdg(u._id)}</b><div class="mut">@${esc(u.username||'?')}</div></div></div></td>
   <td class="hide-s"><span class="pill ${on?'ok':''}">${on?'أونلاين':ago(u.lastSeen)}</span></td><td>${b?'<span class="pill bad">محظور</span>':'<span class="pill ok">شغّال</span>'}</td>
   <td><button class="btn sec sm" data-open="${esc(u._id)}">فتح</button></td></tr>`}
 function filtered(){const q=ST.q.trim().toLowerCase();return ST.users.filter(u=>(!q||((u.display||'')+' '+(u.username||'')+' '+u._id).toLowerCase().includes(q))&&(ST.filt==='all'||(ST.filt==='banned'&&ST.bans[u._id])||(ST.filt==='active'&&Date.now()-(u.lastSeen||0)<7*864e5)||(ST.filt==='inactive'&&Date.now()-(u.lastSeen||0)>=30*864e5)))}
-function vUsers(){const L=filtered();return `<div class="card"><div class="row"><input id="uq" placeholder="ابحث بالاسم أو اليوزر أو الـUID" value="${esc(ST.q)}" style="flex:1;min-width:180px"><select id="uf" style="width:auto"><option value="all">الكل</option><option value="active">نشط (7 أيام)</option><option value="inactive">غير نشط (+30 يوم)</option><option value="banned">محظور</option></select></div>
+function vUsers(){const L=filtered();return `<div class="card"><div class="row"><input id="uq" placeholder="ابحث بالاسم أو اليوزر أو الـUID" value="${esc(ST.q)}" style="flex:1;min-width:180px"><select id="uf" style="width:auto"><option value="all">الكل</option><option value="active">نشط (7 أيام)</option><option value="inactive">غير نشط (+30 يوم)</option><option value="banned">محظور</option></select><button class="btn sec sm" data-a="csv">تصدير CSV</button><button class="btn sec sm" data-a="refresh">تحديث</button></div>
  <div class="mut" style="margin:8px 0">${nf(L.length)} من ${nf(ST.users.length)}</div><table><tbody>${L.slice(0,200).map(userRow).join('')||'<tr><td class="mut">مفيش نتائج</td></tr>'}</tbody></table>${L.length>200?'<div class="mut">أول 200 بس، استخدم البحث</div>':''}</div>`}
 function vApps(){const a=APPS.find(x=>x[0]===ST.cfgApp);const c=ST.cfg[ST.cfgApp]||{};const d=(ST.devs||[]).filter(x=>x.app===a[0]);const vers={};d.forEach(x=>vers[x.ver]=(vers[x.ver]||0)+1);const mx=Math.max(1,...Object.values(vers));
   return `<div class="card"><div class="row" style="flex-wrap:wrap">${APPS.map(x=>`<button class="btn ${x[0]===a[0]?'':'sec'} sm" data-app="${x[0]}">${x[2]} ${x[1]}</button>`).join('')}</div></div>
@@ -201,6 +225,7 @@ function vApps(){const a=APPS.find(x=>x[0]===ST.cfgApp);const c=ST.cfg[ST.cfgApp
   <label>العنوان</label><input id="ann_title" value="${esc(c.ann_title||'')}"><label>النص</label><textarea id="ann_text">${esc(c.ann_text||'')}</textarea>
   <h3 style="margin-top:16px">تحديث إجباري</h3><div class="mut">أي نسخة كودها أقل من الرقم ده بتتقفل لحد ما تتحدّث.</div><div class="sw"><button class="tg ${c.force_on?'on':''}" data-tg="force_on"></button><span>${c.force_on?'شغّال':'مقفول'}</span></div>
   <label>أقل versionCode مسموح</label><input id="minCode" type="number" value="${esc(c.minCode||'')}" dir="ltr"><label>رسالة التحديث</label><input id="force_msg" value="${esc(c.force_msg||'')}">
+  ${a[0]==='chat'?`<h3 style="margin-top:16px">تشغيل/إيقاف مزايا</h3><div class="mut">لما توقف ميزة، التطبيق بيقفلها عند المستخدمين (الشات 3.2 وطالع).</div>${CHATOFF.map(([k,l])=>`<div class="sw"><button class="tg ${c[k]?'':'on'}" data-tg="${k}"></button><span>${l}: ${c[k]?'متوقفة':'شغّالة'}</span></div>`).join('')}`:''}
   <h3 style="margin-top:16px">وضع الصيانة</h3><div class="sw"><button class="tg ${c.maint_on?'on':''}" data-tg="maint_on"></button><span>${c.maint_on?'شغّال: التطبيق بيعرض الرسالة':'مقفول'}</span></div>
   <label>رسالة الصيانة</label><input id="maint_msg" value="${esc(c.maint_msg||'')}">
   <div class="row" style="margin-top:16px"><button class="btn" data-a="savecfg">حفظ</button><span class="mut">${c.updated?'آخر تعديل: '+ago(c.updated)+' فاتت':''}</span></div></div>
@@ -208,44 +233,71 @@ function vApps(){const a=APPS.find(x=>x[0]===ST.cfgApp);const c=ST.cfg[ST.cfgApp
 function vSetup(){const r=rulesText(ST.uid);return `<div class="card"><h2>1) الـUID بتاعك</h2><div class="mut">ده الرقم اللي بيعرّف حساب المدير. القواعد بتدّي الصلاحية لده بس.</div><pre style="max-height:none;margin-top:8px">${esc(ST.uid)}</pre></div>
  <div class="card"><h2>2) الصق القواعد في Firebase</h2><div class="mut">Firebase Console > Firestore Database > Rules. امسح القديم والصق ده واضغط Publish. القواعد دي بتستبدل اللي عندك: بتحافظ على الشات زي ما هو وبتضيف الحظر والإعدادات والإحصائيات.</div>
   <div class="row" style="margin:10px 0"><button class="btn" data-a="copyrules">نسخ القواعد</button><a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="https://console.firebase.google.com/project/${CFG.project}/firestore/rules">فتح صفحة Rules</a></div><pre>${esc(r)}</pre></div>
- <div class="card"><h3>ملاحظات صريحة</h3><ul class="mut" style="line-height:1.9;padding-inline-start:18px"><li>الحظر بيتنفّذ من القواعد نفسها: المحظور مش هيقدر يقرأ أو يكتب أي حاجة في الشات حتى لو فتح النسخة القديمة.</li><li>حذف المستخدم بيمسح بروفايله وحالاته ويوزره. حساب الدخول نفسه (Auth) مش بيتمسح من هنا (ده بيحتاج سيرفر أو Firebase Console). لو عايز تمنعه نهائياً استخدم الحظر.</li><li>القواعد بتسمح لك كمدير تقرأ المحادثات عشان العدّ والإشراف. اللوحة مبتعرضش نصوص الرسايل، بس الصلاحية موجودة. لو عايز تلغيها شيل السطور اللي فيها <b>isAdmin()</b> من chats و messages.</li><li>كل ده على الخطة المجانية (Spark). مفيش Blaze.</li></ul></div>`}
+ <div class="card"><h3>ملاحظات صريحة</h3><ul class="mut" style="line-height:1.9;padding-inline-start:18px"><li>الحظر بيتنفّذ من القواعد نفسها: المحظور مش هيقدر يقرأ أو يكتب أي حاجة في الشات حتى لو فتح النسخة القديمة.</li><li>عدد الرسايل لكل مستخدم بيحتاج Index مجاني: Firebase Console > Firestore > Indexes > Single field > Add exemption: Collection ID <b>messages</b>، Field <b>from</b>، Query scope <b>Collection group</b>، فعّل Ascending. من غيره العدد بيظهر "محتاج Index".</li><li>حذف المستخدم بيمسح بروفايله وحالاته ويوزره. حساب الدخول نفسه (Auth) مش بيتمسح من هنا (ده بيحتاج سيرفر أو Firebase Console). لو عايز تمنعه نهائياً استخدم الحظر.</li><li>القواعد بتسمح لك كمدير تقرأ المحادثات عشان العدّ والإشراف. اللوحة مبتعرضش نصوص الرسايل، بس الصلاحية موجودة. لو عايز تلغيها شيل السطور اللي فيها <b>isAdmin()</b> من chats و messages.</li><li>كل ده على الخطة المجانية (Spark). مفيش Blaze.</li></ul></div>`}
 function render(){
   if(!ST.user){root.innerHTML=vLogin();return}
-  const v={over:vOver,users:vUsers,apps:vApps,setup:vSetup}[ST.tab]();root.innerHTML=shell(v)}
-async function load(){ST.err='';try{
-  const r=await Promise.allSettled([API.stats(),API.users(),API.bans(),API.devices(),API.cfgGet()]);
-  if(r[0].status==='fulfilled')ST.stats=r[0].value;if(r[1].status==='fulfilled')ST.users=r[1].value;if(r[2].status==='fulfilled')ST.bans=r[2].value;if(r[3].status==='fulfilled')ST.devs=r[3].value;if(r[4].status==='fulfilled')ST.cfg=r[4].value;
-  const f=r.find(x=>x.status==='rejected');if(f)ST.err=f.reason.message;if(!ST.stats)ST.stats={users:0,a1:0,a7:0,a30:0,chats:0,groups:0,msgs:-1,stories:0,banned:0}}catch(e){ST.err=e.message}render()}
+  const v=({over:vOver,users:vUsers,apps:vApps,setup:vSetup,reports:vReports,groups:vGroups,bc:vBroadcast,log:vLog}[ST.tab]||vOver)();root.innerHTML=shell(v)}
+async function load(full){ST.err='';try{
+  if(ST.role==='none'){ST.err='الحساب ده مش مدير ولا مشرف. الصق القواعد بالـUID بتاعك من تبويب الإعداد.';ST.tab='setup';render();return}
+  const mod=ST.role==='mod';
+  const jobs=mod?[API.users(),API.bans(),API.reports(),API.badges()]:[API.stats(),API.users(),API.bans(),API.devices(),API.cfgGet(),API.badges(),API.reports(),API.groups(),API.broadcasts(),API.logs(),API.hist()];
+  const r=await Promise.allSettled(jobs);const g=k=>r[k]&&r[k].status==='fulfilled'?r[k].value:undefined;
+  if(mod){if(g(0))ST.users=g(0);if(g(1))ST.bans=g(1);if(g(2))ST.reports=g(2);if(g(3))ST.badges=g(3)}
+  else{if(g(0))ST.stats=g(0);if(g(1))ST.users=g(1);if(g(2))ST.bans=g(2);if(g(3))ST.devs=g(3);if(g(4))ST.cfg=g(4);if(g(5))ST.badges=g(5);if(g(6))ST.reports=g(6);if(g(7))ST.groups=g(7);if(g(8))ST.bcs=g(8);if(g(9))ST.logs=g(9);if(g(10))ST.hist=g(10)}
+  if(!ST.users.length||!ST.users.some(u=>u.lastSeen))ST.usersT=0;else ST.usersT=Math.max(...ST.users.map(u=>u.lastSeen||0));
+  const f=r.find(x=>x.status==='rejected');if(f)ST.err=f.reason.message;
+  if(!mod&&!ST.stats)ST.stats={users:0,a1:0,a7:0,a30:0,chats:0,groups:0,msgs:-1,stories:0,banned:0};
+  if(!mod&&ST.stats&&Date.now()-ST.lastSnap>6e5){ST.lastSnap=Date.now();API.snap(ST.stats).catch(()=>{})}
+  }catch(e){ST.err=e.message}render()}
+async function tick(){if(document.hidden||!ST.user||document.querySelector('.modal')||ST.role==='none')return;
+  const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
+  try{if(ST.tab==='over'){ST.stats=await API.stats();ST.devs=await API.devices();ST.hist=await API.hist()}
+   else if(ST.tab==='users'){const ch=await API.usersSince(ST.usersT||0);if(ch.length){const mp=new Map(ST.users.map(u=>[u._id,u]));ch.forEach(u=>mp.set(u._id,Object.assign(mp.get(u._id)||{},u)));ST.users=[...mp.values()].sort((x,y)=>(y.lastSeen||0)-(x.lastSeen||0));ST.usersT=Math.max(...ST.users.map(u=>u.lastSeen||0))}ST.bans=await API.bans()}
+   else if(ST.tab==='reports')ST.reports=await API.reports();else if(ST.tab==='groups')ST.groups=await API.groups();else if(ST.tab==='log')ST.logs=await API.logs();else return;
+   ST.err='';render()}catch(e){}}
+setInterval(tick,20000);
 function modal(html){const m=document.createElement('div');m.className='modal';m.innerHTML='<div>'+html+'</div>';m.addEventListener('click',e=>{if(e.target===m)m.remove()});document.body.appendChild(m);return m}
 async function openUser(id){const u=ST.users.find(x=>x._id===id);if(!u)return;const b=ST.bans[id];
   const m=modal(`<div class="row"><span class="av" id="mav" style="width:56px;height:56px;font-size:22px">${esc((u.display||u.username||'?').slice(0,1))}</span><div><h2 style="margin:0">${esc(u.display||'—')}</h2><div class="mut">@${esc(u.username||'?')}</div></div></div>
-  <div class="mut" style="margin:10px 0;line-height:1.9">آخر ظهور: ${u.lastSeen?new Date(u.lastSeen).toLocaleString('ar-EG'):'مفيش'} (${ago(u.lastSeen)})<br>الحالة: ${b?'محظور'+(b.reason?' · '+esc(b.reason):''):'شغّال'}<br><span dir="ltr" style="word-break:break-all">UID: ${esc(u._id)}</span><br><span id="mab"></span></div>
+  <div class="mut" style="margin:10px 0;line-height:1.9">آخر ظهور: ${u.lastSeen?new Date(u.lastSeen).toLocaleString('ar-EG'):'مفيش'} (${ago(u.lastSeen)})<br>الحالة: ${b?'محظور'+(b.reason?' · '+esc(b.reason):''):'شغّال'}<br><span dir="ltr" style="word-break:break-all">UID: ${esc(u._id)}</span><br><span id="mab"></span><div id="mdet" style="margin-top:6px">بحمّل التفاصيل...</div></div>
+  ${ST.role==='admin'?`<div class="row" style="margin-bottom:8px"><button class="btn sec sm" data-x="vf">${(ST.badges[id]||{}).verified?'شيل علامة التوثيق':'علامة توثيق ✔'}</button><button class="btn sec sm" data-x="md">${(ST.badges[id]||{}).mod?'شيل المشرف':'خليه مشرف 🛡'}</button><button class="btn sec sm" data-x="msg">رسالة ليه</button></div>`:''}
   ${b?'':'<label>سبب الحظر (اختياري)</label><input id="breason">'}
-  <div class="row" style="margin-top:14px">${b?'<button class="btn" data-x="unban">رفع الحظر</button>':'<button class="btn red" data-x="ban">حظر</button>'}<button class="btn sec" data-x="del">حذف البيانات</button><button class="btn sec" data-x="close">إغلاق</button></div>`);
+  <div class="row" style="margin-top:14px">${b?'<button class="btn" data-x="unban">رفع الحظر</button>':'<button class="btn red" data-x="ban">حظر</button>'}${ST.role==='admin'?'<button class="btn sec" data-x="del">حذف البيانات</button>':''}<button class="btn sec" data-x="close">إغلاق</button></div>`);
+  API.detail(id).then(d=>{const e=$('#mdet',m);if(e)e.innerHTML='تاريخ التسجيل: '+(d.u.created?ago2(d.u.created):'غير مسجل (حساب قديم)')+'<br>نسخة التطبيق: '+esc(d.u.ver||'غير معروفة')+'<br>المحادثات: '+nf(d.chats)+' · الرسايل المبعوتة: '+(d.msgs<0?'محتاج Index (شوف الإعداد)':nf(d.msgs))+' · البلاغات عليه: '+nf(d.reps)}).catch(()=>{const e=$('#mdet',m);if(e)e.textContent=''});
   API.photo(id).then(p=>{const av=$('#mav',m);if(p.photo&&av){av.innerHTML='<img src="data:image/jpeg;base64,'+p.photo+'">'}const ab=$('#mab',m);if(ab&&p.about)ab.textContent='النبذة: '+p.about}).catch(()=>{});
   m.addEventListener('click',async e=>{const x=e.target.dataset.x;if(!x)return;
    try{if(x==='close'){m.remove();return}
-    if(x==='ban'){await API.ban(id,($('#breason',m)||{}).value||'');ST.bans[id]={_id:id,reason:($('#breason',m)||{}).value||'',ts:Date.now()};toast('اتحظر');m.remove();render()}
-    if(x==='unban'){await API.unban(id);delete ST.bans[id];toast('اتفك الحظر');m.remove();render()}
-    if(x==='del'){if(!confirm('تمسح بروفايل '+(u.display||u.username)+' وحالاته ويوزره؟ (حساب الدخول مش هيتمسح، استخدم الحظر لو عايز تمنعه)'))return;await API.delUser(u);ST.users=ST.users.filter(y=>y._id!==id);toast('اتمسح');m.remove();render()}}
+    if(x==='ban'){await API.ban(id,($('#breason',m)||{}).value||'');API.log('ban',id+' '+(u.username||'')+' '+(($('#breason',m)||{}).value||''));ST.bans[id]={_id:id,reason:($('#breason',m)||{}).value||'',ts:Date.now()};toast('اتحظر');m.remove();render()}
+    if(x==='unban'){await API.unban(id);API.log('unban',id+' '+(u.username||''));delete ST.bans[id];toast('اتفك الحظر');m.remove();render()}
+    if(x==='vf'){const v=!(ST.badges[id]||{}).verified;await API.setBadge(id,{verified:v});ST.badges[id]=Object.assign(ST.badges[id]||{},{verified:v});API.log(v?'verify':'unverify',id+' '+(u.username||''));toast('تم');m.remove();render()}
+    if(x==='md'){const v=!(ST.badges[id]||{}).mod;await API.setBadge(id,{mod:v});ST.badges[id]=Object.assign(ST.badges[id]||{},{mod:v});API.log(v?'mod_on':'mod_off',id+' '+(u.username||''));toast('تم');m.remove();render()}
+    if(x==='msg'){m.remove();ST.tab='bc';render();setTimeout(()=>{const s=$('#bc_to');if(s){if(![...s.options].some(o=>o.value===id)){const o=document.createElement('option');o.value=id;o.textContent='@'+(u.username||id);s.appendChild(o)}s.value=id}},50);return}
+    if(x==='del'){if(!confirm('تمسح بروفايل '+(u.display||u.username)+' وحالاته ويوزره؟ (حساب الدخول مش هيتمسح، استخدم الحظر لو عايز تمنعه)'))return;await API.delUser(u);API.log('delete_user',id+' '+(u.username||''));ST.users=ST.users.filter(y=>y._id!==id);toast('اتمسح');m.remove();render()}}
    catch(err){toast(err.message)}})}
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('[data-tab],[data-a],[data-open],[data-app],[data-tg]');if(!t)return;const d=t.dataset;
+  const t=e.target.closest('[data-tab],[data-a],[data-open],[data-app],[data-tg],[data-rep],[data-grp],[data-bcdel]');if(!t)return;const d=t.dataset;
   if(d.tab){ST.tab=d.tab;render();return}
+  if(d.rep){try{if(d.rep==='del'){if(!confirm('تمسح البلاغ؟'))return;await API.delReport(d.id);ST.reports=ST.reports.filter(r=>r._id!==d.id)}else{await API.setReport(d.id,'done');const r=ST.reports.find(r=>r._id===d.id);if(r)r.status='done'}API.log('report_'+d.rep,d.id);render()}catch(err){toast(err.message)}return}
+  if(d.grp){openGroup(d.grp);return}
+  if(d.bcdel){try{await API.delBroadcast(d.bcdel);ST.bcs=ST.bcs.filter(b=>b._id!==d.bcdel);render()}catch(err){toast(err.message)}return}
+  if(d.a==='csv'){toCSV();return}
+  if(d.a==='refresh'){load();return}
+  if(d.a==='sendbc'){const to=$('#bc_to').value,t=$('#bc_t').value.trim(),x=$('#bc_x').value.trim();if(!t&&!x){toast('اكتب عنوان أو نص');return}if(!confirm(to==='all'?'تبعت الرسالة لكل المستخدمين؟':'تبعت الرسالة للمستخدم ده؟'))return;
+    try{await API.broadcast(to,t,x);API.log('broadcast',(to==='all'?'للكل: ':to+': ')+t);toast('اتبعتت');$('#bc_t').value='';$('#bc_x').value='';ST.bcs=await API.broadcasts();render()}catch(err){toast(err.message)}return}
   if(d.open){openUser(d.open);return}
   if(d.app){ST.cfgApp=d.app;render();return}
   if(d.tg){const c=ST.cfg[ST.cfgApp]=ST.cfg[ST.cfgApp]||{};c[d.tg]=!c[d.tg];render();return}
   if(d.a==='out'){TOK=RTOK=null;ST.user=null;render();return}
   if(d.a==='copyrules'){navigator.clipboard.writeText(rulesText(ST.uid)).then(()=>toast('اتنسخت'),()=>toast('انسخها يدوي من الصندوق'));return}
   if(d.a==='savecfg'){const c=ST.cfg[ST.cfgApp]=ST.cfg[ST.cfgApp]||{};const g=i=>($('#'+i)||{}).value||'';
-    const o={ann_on:!!c.ann_on,ann_title:g('ann_title'),ann_text:g('ann_text'),force_on:!!c.force_on,minCode:Number(g('minCode'))||0,force_msg:g('force_msg'),maint_on:!!c.maint_on,maint_msg:g('maint_msg'),updated:Date.now()};
+    const o={ann_on:!!c.ann_on,ann_title:g('ann_title'),ann_text:g('ann_text'),force_on:!!c.force_on,minCode:Number(g('minCode'))||0,force_msg:g('force_msg'),maint_on:!!c.maint_on,maint_msg:g('maint_msg'),updated:Date.now()};if(ST.cfgApp==='chat')CHATOFF.forEach(([k])=>o[k]=!!c[k]);
     if(o.ann_on&&(o.ann_title!==c.ann_title||o.ann_text!==c.ann_text||!c.ann_id))o.ann_id=String(Date.now());
-    try{await API.cfgSet(ST.cfgApp,o);Object.assign(c,o);toast('اتحفظ');render()}catch(err){toast(err.message)}return}
+    try{await API.cfgSet(ST.cfgApp,o);API.log('appconfig',ST.cfgApp+' '+Object.keys(o).filter(k=>/_on$|^off_/.test(k)&&o[k]).join(','));Object.assign(c,o);toast('اتحفظ');render()}catch(err){toast(err.message)}return}
   if(d.a==='login'||d.a==='signup'){e.preventDefault();const em=$('#em').value.trim(),pw=$('#pw').value;if(!em||!pw){$('#le').textContent='اكتب الإيميل والباسورد';return}
-    try{const u=await API.login(em,pw,d.a==='signup');ST.user=u;ST.uid=u.uid;ST.err='';ST.tab='over';render();load()}catch(err){$('#le').textContent=err.message}}
+    try{const u=await API.login(em,pw,d.a==='signup');ST.user=u;ST.uid=u.uid;ST.err='';ST.role=await API.role(u.uid);ST.tab=ST.role==='mod'?'users':'over';render();load()}catch(err){$('#le').textContent=err.message}}
 });
 document.addEventListener('input',e=>{if(e.target.id==='uq'){ST.q=e.target.value;const p=e.target.selectionStart;render();const n=$('#uq');if(n){n.focus();n.setSelectionRange(p,p)}}});
 document.addEventListener('change',e=>{if(e.target.id==='uf'){ST.filt=e.target.value;render();$('#uf').value=ST.filt}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&ST.user===null&&(e.target.id==='pw'||e.target.id==='em'))document.querySelector('[data-a=login]').click()});
-if(DEMO){API.login().then(u=>{ST.user=u;ST.uid=u.uid;const m=location.search.match(/tab=(\w+)/);if(m)ST.tab=m[1];const ap=location.search.match(/app=(\w+)/);if(ap)ST.cfgApp=ap[1];render();load()})}else render();
+if(DEMO){API.login().then(u=>{ST.user=u;ST.uid=u.uid;ST.role='admin';const m=location.search.match(/tab=(\w+)/);if(m)ST.tab=m[1];const ap=location.search.match(/app=(\w+)/);if(ap)ST.cfgApp=ap[1];render();load()})}else render();
 </script></body></html>
