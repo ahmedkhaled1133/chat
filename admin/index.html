@@ -107,7 +107,7 @@ const DEMOAPI={
  async stats(){return{users:7,a1:3,a7:5,a30:6,chats:12,groups:2,msgs:1480,stories:4,banned:1}},
  async users(){return DEMOU.map(x=>Object.assign({},x))},async photo(){return{}},async bans(){return DEMOBANS},
  async ban(u,r){DEMOBANS[u]={_id:u,reason:r,ts:Date.now()}},async unban(u){delete DEMOBANS[u]},async delUser(u){const i=DEMOU.findIndex(x=>x._id===u._id);if(i>=0)DEMOU.splice(i,1)},
- async devices(){const o=[];const mk=(a,v,n,age)=>{for(let i=0;i<n;i++)o.push({app:a,ver:v,ts:NOW-age*(i+1)*3e5})};mk('vsaver','3.0.1',9,6e3);mk('vsaver','2.2',3,3e6);mk('iptv','3.3',14,2e3);mk('billiards','4.8',6,5e4);mk('couplegames','4.1',4,1e4);o.push({app:'couplegames',ver:'4.0',ts:NOW-864e5*3});return o},
+ async devices(){const o=[];const mk=(a,v,n,age)=>{for(let i=0;i<n;i++)o.push({app:a,ver:v,ts:NOW-age*(i+1)*3e5})};mk('vsaver','3.0.1',9,6e3);mk('vsaver+u','3.4',4,7e3);mk('vsaver','2.2',3,3e6);mk('iptv','3.3',14,2e3);mk('billiards','4.8',6,5e4);mk('couplegames','4.1',4,1e4);o.push({app:'couplegames',ver:'4.0',ts:NOW-864e5*3});return o},
  async cfgGet(){return JSON.parse(JSON.stringify(DEMOCFG))},async cfgSet(a,o){DEMOCFG[a]=Object.assign(DEMOCFG[a]||{},o)}
 };
 const API=DEMO?DEMOAPI:REAL;
@@ -210,8 +210,8 @@ function stat(l,v,sub){return `<div class="card"><div class="mut">${l}</div><div
 function vOver(){const s=ST.stats;if(!s)return '<div class="card mut">بحمّل...</div>';
   let h=`<h2>الشات</h2><div class="grid">${stat('كل المستخدمين',nf(s.users))}${stat('نشطين آخر 24 ساعة',nf(s.a1),'من '+nf(s.users))}${stat('نشطين آخر 7 أيام',nf(s.a7))}${stat('نشطين آخر 30 يوم',nf(s.a30))}${stat('المحادثات',nf(s.chats),nf(s.groups)+' مجموعة')}${stat('كل الرسايل',nf(s.msgs))}${stat('الحالات (24 س)',nf(s.stories))}${stat('المحظورين',nf(s.banned))}</div>`;
   h+=`<h2 style="margin-top:20px">باقي التطبيقات (تثبيتات مجهولة)</h2><div class="mut" style="margin-bottom:10px">الحساب في التطبيقات دي اختياري. التثبيتات من إشارة مجهولة بتتبعتها التطبيقات (من غير أي بيانات شخصية) بعد ما تتحدّث لنسخة فيها الإشارة.</div><div class="grid">`;
-  for(const a of APPS.filter(x=>x[0]!=='chat')){const d=(ST.devs||[]).filter(x=>x.app===a[0]);const act=d.filter(x=>Date.now()-x.ts<864e5).length;
-    h+=`<div class="card"><div class="row"><span style="font-size:22px">${a[2]}</span><b>${a[1]}</b></div><div class="k">${nf(d.length)}</div><div class="mut">تثبيتات مرصودة · ${nf(act)} نشط اليوم</div>${ST.appu[a[0]]&&ST.appu[a[0]].reg>=0?`<div class="mut" style="margin-top:4px">مسجلين بحساب: <b>${nf(ST.appu[a[0]].reg)}</b> · نشط اليوم: ${nf(ST.appu[a[0]].a1)}</div>`:''}</div>`}
+  for(const a of APPS.filter(x=>x[0]!=='chat')){const d=(ST.devs||[]).filter(x=>String(x.app).replace(/\+u$/,'')===a[0]);const act=d.filter(x=>Date.now()-x.ts<864e5).length;const rg=d.filter(x=>/\+u$/.test(String(x.app)));const rga=rg.filter(x=>Date.now()-x.ts<864e5).length;
+    h+=`<div class="card"><div class="row"><span style="font-size:22px">${a[2]}</span><b>${a[1]}</b></div><div class="k">${nf(d.length)}</div><div class="mut">تثبيتات مرصودة · ${nf(act)} نشط اليوم</div><div class="mut" style="margin-top:4px">مسجلين بحساب: <b>${nf(rg.length)}</b> · نشط اليوم: ${nf(rga)}</div></div>`}
   return h+'</div>'+chartsHtml()}
 const bdg=id=>{const b=ST.badges[id];return b?(b.verified?' ✔':'')+(b.mod?' 🛡':''):''};
 function userRow(u){const b=ST.bans[u._id];const on=Date.now()-(u.lastSeen||0)<3e5;
@@ -221,7 +221,7 @@ function userRow(u){const b=ST.bans[u._id];const on=Date.now()-(u.lastSeen||0)<3
 function filtered(){const q=ST.q.trim().toLowerCase();return ST.users.filter(u=>(!q||((u.display||'')+' '+(u.username||'')+' '+u._id).toLowerCase().includes(q))&&(ST.filt==='all'||(ST.filt==='banned'&&ST.bans[u._id])||(ST.filt==='active'&&Date.now()-(u.lastSeen||0)<7*864e5)||(ST.filt==='inactive'&&Date.now()-(u.lastSeen||0)>=30*864e5)))}
 function vUsers(){const L=filtered();return `<div class="card"><div class="row"><input id="uq" placeholder="ابحث بالاسم أو اليوزر أو الـUID" value="${esc(ST.q)}" style="flex:1;min-width:180px"><select id="uf" style="width:auto"><option value="all">الكل</option><option value="active">نشط (7 أيام)</option><option value="inactive">غير نشط (+30 يوم)</option><option value="banned">محظور</option></select><button class="btn sec sm" data-a="csv">تصدير CSV</button><button class="btn sec sm" data-a="refresh">تحديث</button></div>
  <div class="mut" style="margin:8px 0">${nf(L.length)} من ${nf(ST.users.length)}</div><table><tbody>${L.slice(0,200).map(userRow).join('')||'<tr><td class="mut">مفيش نتائج</td></tr>'}</tbody></table>${L.length>200?'<div class="mut">أول 200 بس، استخدم البحث</div>':''}</div>`}
-function vApps(){const a=APPS.find(x=>x[0]===ST.cfgApp);const c=ST.cfg[ST.cfgApp]||{};const d=(ST.devs||[]).filter(x=>x.app===a[0]);const vers={};d.forEach(x=>vers[x.ver]=(vers[x.ver]||0)+1);const mx=Math.max(1,...Object.values(vers));
+function vApps(){const a=APPS.find(x=>x[0]===ST.cfgApp);const c=ST.cfg[ST.cfgApp]||{};const d=(ST.devs||[]).filter(x=>String(x.app).replace(/\+u$/,'')===a[0]);const vers={};d.forEach(x=>vers[x.ver]=(vers[x.ver]||0)+1);const mx=Math.max(1,...Object.values(vers));
   return `<div class="card"><div class="row" style="flex-wrap:wrap">${APPS.map(x=>`<button class="btn ${x[0]===a[0]?'':'sec'} sm" data-app="${x[0]}">${x[2]} ${x[1]}</button>`).join('')}</div></div>
   <div class="card"><h2>${a[2]} ${a[1]}</h2><div class="mut">${a[3]}</div>
   <h3 style="margin-top:16px">إعلان داخل التطبيق</h3><div class="sw"><button class="tg ${c.ann_on?'on':''}" data-tg="ann_on"></button><span>${c.ann_on?'شغّال':'مقفول'}</span></div>
