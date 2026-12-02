@@ -60,7 +60,7 @@ const APPS=[['chat','الشات','💬','com.ahmed.chat'],['iptv','IPTV','📺',
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEMO=/[?&]demo=1/.test(location.search);
-const ST={tab:'over',user:null,uid:'',users:[],q:'',filt:'all',stats:null,devs:null,cfg:{},cfgApp:'chat',bans:{},err:'',role:'admin',reports:[],groups:[],bcs:[],logs:[],badges:{},hist:[],lastSnap:0,appu:{}};
+const ST={tab:'over',user:null,uid:'',users:[],q:'',filt:'all',stats:null,devs:null,cfg:{},cfgApp:'chat',bans:{},err:'',role:'admin',reports:[],groups:[],bcs:[],logs:[],badges:{},hist:[],lastSnap:0,appu:{},appUL:{},appUMap:{}};
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
 function ago(ms){if(!ms)return 'مفيش';const s=(Date.now()-ms)/1000;if(s<90)return 'دلوقتي';if(s<3600)return Math.round(s/60)+' د';if(s<86400)return Math.round(s/3600)+' س';return Math.round(s/86400)+' يوم'}
 /* ---------- Firestore REST helpers ---------- */
@@ -107,7 +107,7 @@ const DEMOAPI={
  async stats(){return{users:7,a1:3,a7:5,a30:6,chats:12,groups:2,msgs:1480,stories:4,banned:1}},
  async users(){return DEMOU.map(x=>Object.assign({},x))},async photo(){return{}},async bans(){return DEMOBANS},
  async ban(u,r){DEMOBANS[u]={_id:u,reason:r,ts:Date.now()}},async unban(u){delete DEMOBANS[u]},async delUser(u){const i=DEMOU.findIndex(x=>x._id===u._id);if(i>=0)DEMOU.splice(i,1)},
- async devices(){const o=[];const mk=(a,v,n,age)=>{for(let i=0;i<n;i++)o.push({app:a,ver:v,ts:NOW-age*(i+1)*3e5})};mk('vsaver','3.0.1',9,6e3);mk('vsaver+u','3.4',4,7e3);mk('vsaver','2.2',3,3e6);mk('iptv','3.3',14,2e3);mk('billiards','4.8',6,5e4);mk('couplegames','4.1',4,1e4);o.push({app:'couplegames',ver:'4.0',ts:NOW-864e5*3});return o},
+ async devices(){const o=[];const mk=(a,v,n,age)=>{for(let i=0;i<n;i++)o.push({_id:'dev-'+a.replace(/\W/g,'')+'-'+i,app:a,ver:v,ts:NOW-age*(i+1)*3e5})};mk('vsaver','3.0.1',9,6e3);mk('vsaver+u','3.4',4,7e3);mk('vsaver','2.2',3,3e6);mk('iptv','3.3',14,2e3);mk('billiards','4.8',6,5e4);mk('couplegames','4.1',4,1e4);o.push({_id:'dev-cg-old',app:'couplegames',ver:'4.0',ts:NOW-864e5*3});return o},
  async cfgGet(){return JSON.parse(JSON.stringify(DEMOCFG))},async cfgSet(a,o){DEMOCFG[a]=Object.assign(DEMOCFG[a]||{},o)}
 };
 const API=DEMO?DEMOAPI:REAL;
@@ -125,6 +125,8 @@ function rulesText(uid){return RULES_T.replace("__UID__",uid||"ADMIN_UID")}
 /* ===== phase 2 API ===== */
 const CHATOFF=[['off_calls','المكالمات'],['off_files','المرفقات (صور وملفات ومكان)'],['off_stories','الحالات'],['off_groups','إنشاء مجموعات'],['off_signup','التسجيل الجديد']];
 Object.assign(REAL,{
+ async appUserList(app){const f='app_'+app;return runQ({from:[{collectionId:'users'}],where:fil(f,'GREATER_THAN',0),select:{fields:['username','display','lastSeen',f,'ver_'+app].map(x=>({fieldPath:x}))},orderBy:[{field:{fieldPath:f},direction:'DESCENDING'}],limit:500})},
+ async delDevice(id){await fs('/devices/'+id,{method:'DELETE'})},
  async appUsers(){const o={};const D=864e5;for(const a of APPS.filter(x=>x[0]!=='chat')){const f='app_'+a[0];const q={from:[{collectionId:'users'}]};
   const reg=await countQ(Object.assign({},q,{where:fil(f,'GREATER_THAN',0)})).catch(()=>-1);const a1=reg>0?await countQ(Object.assign({},q,{where:fil(f,'GREATER_THAN',Date.now()-D)})).catch(()=>-1):0;o[a[0]]={reg,a1}}return o},
  async role(uid){try{await runQ({from:[{collectionId:'adminlog'}],limit:1});return 'admin'}catch(e){}
@@ -160,6 +162,8 @@ const DG=[{_id:'g1',gname:'شلة الشغل',members:['a','b','c','d'],lastTs:N
 let DBAD={sarauid:{verified:true},ahmeduid:{verified:true,mod:true}};let DLOG=[{_id:'l1',ts:NOW-6e5,by:'DEMO',action:'ban',detail:'youssefuid سبام'},{_id:'l2',ts:NOW-864e5,by:'DEMO',action:'broadcast',detail:'للكل: تحديث جديد'}];let DBC=[{_id:'b1',ts:NOW-864e5,title:'أهلا',text:'نزلنا تحديث جديد'}];
 if(DEMO)Object.assign(DEMOAPI,{
  async appUsers(){return{iptv:{reg:3,a1:1},billiards:{reg:2,a1:1},vsaver:{reg:5,a1:2},couplegames:{reg:4,a1:1},waconnect:{reg:0,a1:0}}},
+ async appUserList(app){const mk=(u,d,age,ver)=>({_id:'du-'+u,username:u,display:d,lastSeen:NOW-age*2,['app_'+app]:NOW-age,['ver_'+app]:ver});return[mk('mona','منى',36e5,'3.4'),mk('karim','كريم',72e5,'3.3'),mk('sara','سارة',864e5*2,'3.4')]},
+ async delDevice(id){},
  async role(){return 'admin'},async reports(){return DR},async setReport(i,s){const r=DR.find(x=>x._id===i);if(r)r.status=s},async delReport(i){const k=DR.findIndex(x=>x._id===i);if(k>=0)DR.splice(k,1)},
  async groups(){return DG},async delGroup(i){const k=DG.findIndex(x=>x._id===i);if(k>=0)DG.splice(k,1);return 0},async rmMember(i,m){const g=DG.find(x=>x._id===i);if(g)g.members=m},
  async broadcast(to,t,x){DBC.unshift({_id:'b'+Date.now(),ts:Date.now(),title:t,text:x})},async broadcasts(){return DBC},async delBroadcast(i){DBC=DBC.filter(x=>x._id!==i)},
@@ -238,8 +242,15 @@ function vPush(){
   return `<div class="grid">${stat('مستخدمين عندهم إشعارات',nf(has.length),'من '+nf(U.length))}${stat('من غير توكن',nf(no.length),'مش هيوصلهم push')}${stat('نشطين (7 أيام) من غير توكن',nf(actNo.length),'محتاجين يفتحوا النسخة الجديدة')}${stat('مكالمات مسجلة',nf((ST.calls||[]).length))}</div>
   <div class="card"><h2>حالة التوكن لكل مستخدم</h2><div class="mut" style="margin-bottom:8px">التوكن بيتسجل لما المستخدم يفتح الشات 3.12 أو أحدث ويسمح بالإشعارات. (لا يتم عرض التوكن نفسه.)</div>${U.slice(0,100).map(row).join('')||'<div class="mut">مفيش</div>'}</div>
   <div class="card"><h2>آخر المكالمات</h2>${(ST.calls||[]).slice(0,20).map(c=>`<div class="row" style="margin:6px 0"><b>${c.call.kind==='video'?'فيديو':'صوت'}</b><span class="mut" style="flex:1">من ${esc(c.call.fromName||'?')} · ${ago(c.call.ts)} فاتت</span><span class="pill ${c.call.state==='ended'||c.call.state==='active'?'ok':''}">${esc(st[c.call.state]||c.call.state||'?')}</span></div>`).join('')||'<div class="mut">مفيش مكالمات مسجلة</div>'}<button class="btn sec sm" data-a="pushref" style="margin-top:8px">تحديث</button></div>`}
-function vApps(){const a=APPS.find(x=>x[0]===ST.cfgApp);const c=ST.cfg[ST.cfgApp]||{};const d=(ST.devs||[]).filter(x=>String(x.app).replace(/\+u$/,'')===a[0]);const vers={};d.forEach(x=>vers[x.ver]=(vers[x.ver]||0)+1);const mx=Math.max(1,...Object.values(vers));
-  return `<div class="card"><div class="row" style="flex-wrap:wrap">${APPS.map(x=>`<button class="btn ${x[0]===a[0]?'':'sec'} sm" data-app="${x[0]}">${x[2]} ${x[1]}</button>`).join('')}</div></div>
+function appStatsCard(a){if(a[0]==='chat')return '';const d=(ST.devs||[]).filter(x=>String(x.app).replace(/\+u$/,'')===a[0]);const now=Date.now();const reg=d.filter(x=>/\+u$/.test(String(x.app)));
+  return `<div class="card"><h3>إحصائيات ${a[2]} ${a[1]}</h3><div class="grid">${stat('تثبيتات مرصودة',nf(d.length))}${stat('نشط اليوم',nf(d.filter(x=>now-x.ts<864e5).length))}${stat('نشط آخر 7 أيام',nf(d.filter(x=>now-x.ts<7*864e5).length))}${stat('عليهم حساب مسجل',nf(reg.length),'منهم نشط اليوم: '+nf(reg.filter(x=>now-x.ts<864e5).length))}</div></div>`}
+function appNamedCard(a){const L=ST.appUL[a[0]];const f='app_'+a[0],vf='ver_'+a[0];
+  if(!L)return `<div class="card"><h3>الأعضاء المسجلين بالاسم</h3><div class="mut">بحمّل...</div></div>`;
+  return `<div class="card"><h3>الأعضاء المسجلين بالاسم (${nf(L.length)})</h3><div class="mut">الحسابات اللي اسمها محفوظ في قاعدة البيانات. من "فتح" تقدر توثّق أو تحظر أو تبعتله رسالة. التثبيتات المجهولة (من غير أسماء) تحت.</div>${L.length?`<table><tbody>${L.map(u=>`<tr><td><div class="row"><span class="av">${esc((u.display||u.username||'?').slice(0,1))}</span><div><b>${esc(u.display||'—')}${bdg(u._id)}</b><div class="mut">@${esc(u.username||'?')} · نشط ${ago(u[f])} · نسخة ${esc(u[vf]||'?')}</div></div></div></td><td><button class="btn sec sm" data-open="${esc(u._id)}">فتح</button></td></tr>`).join('')}</tbody></table>`:'<div class="mut">مفيش حسابات محفوظة بالاسم لحد دلوقتي. أول ما التطبيقات تتجدد للنسخة الجاية هتظهر الأسماء هنا.</div>'}</div>`}
+function appDevsCard(a,d){const L=d.slice(0,300);
+  return `<div class="card"><h3>التثبيتات المرصودة (${nf(d.length)})</h3><div class="mut">إشارات مجهولة تماماً: رقم جهاز ونسخة وآخر نشاط بس، من غير أي بيانات شخصية. 👤 معناها إن على الجهاز ده حساب مسجل.</div>${L.length?`<table><tbody>${L.map(x=>`<tr><td><b dir="ltr">${esc(String(x._id).slice(0,12))}</b> ${/\+u$/.test(String(x.app))?'<span title="عليه حساب">👤</span>':''}<div class="mut">نسخة ${esc(x.ver)} · آخر نشاط ${ago2(x.ts)}</div></td><td><button class="btn sec sm" data-devdel="${esc(x._id)}">مسح</button></td></tr>`).join('')}</tbody></table>${d.length>300?'<div class="mut">أول 300 بس</div>':''}`:'<div class="mut">لسه مفيش إشارات من التطبيق ده.</div>'}</div>`}
+function vApps(){const a=APPS.find(x=>x[0]===ST.cfgApp);if(a[0]!=='chat'&&!ST.appUL[a[0]]&&!ST.appULB){ST.appULB=1;API.appUserList(a[0]).then(u=>{u.forEach(x=>ST.appUMap[x._id]=x);ST.appUL[a[0]]=u;ST.appULB=0;if(ST.tab==='apps')render()}).catch(()=>{ST.appUL[a[0]]=[];ST.appULB=0;if(ST.tab==='apps')render()})}const c=ST.cfg[ST.cfgApp]||{};const d=(ST.devs||[]).filter(x=>String(x.app).replace(/\+u$/,'')===a[0]);const vers={};d.forEach(x=>vers[x.ver]=(vers[x.ver]||0)+1);const mx=Math.max(1,...Object.values(vers));
+  return `<div class="card"><div class="row" style="flex-wrap:wrap">${APPS.map(x=>`<button class="btn ${x[0]===a[0]?'':'sec'} sm" data-app="${x[0]}">${x[2]} ${x[1]}</button>`).join('')}</div></div>${appStatsCard(a)}
   <div class="card"><h2>${a[2]} ${a[1]}</h2><div class="mut">${a[3]}</div>
   <h3 style="margin-top:16px">إعلان داخل التطبيق</h3><div class="sw"><button class="tg ${c.ann_on?'on':''}" data-tg="ann_on"></button><span>${c.ann_on?'شغّال':'مقفول'}</span></div>
   <label>العنوان</label><input id="ann_title" value="${esc(c.ann_title||'')}"><label>النص</label><textarea id="ann_text">${esc(c.ann_text||'')}</textarea>
@@ -249,7 +260,7 @@ function vApps(){const a=APPS.find(x=>x[0]===ST.cfgApp);const c=ST.cfg[ST.cfgApp
   <h3 style="margin-top:16px">وضع الصيانة</h3><div class="sw"><button class="tg ${c.maint_on?'on':''}" data-tg="maint_on"></button><span>${c.maint_on?'شغّال: التطبيق بيعرض الرسالة':'مقفول'}</span></div>
   <label>رسالة الصيانة</label><input id="maint_msg" value="${esc(c.maint_msg||'')}">
   <div class="row" style="margin-top:16px"><button class="btn" data-a="savecfg">حفظ</button><span class="mut">${c.updated?'آخر تعديل: '+ago(c.updated)+' فاتت':''}</span></div></div>
-  ${a[0]!=='chat'?`<div class="card"><h3>النسخ المثبّتة</h3>${Object.keys(vers).length?Object.entries(vers).sort((x,y)=>y[1]-x[1]).map(([v,n])=>`<div class="row" style="margin:6px 0"><b style="width:60px;direction:ltr">${esc(v)}</b><div class="bar sp"><i style="width:${n/mx*100}%"></i></div><span>${n}</span></div>`).join(''):'<div class="mut">لسه مفيش إشارات من التطبيق ده.</div>'}</div>`:''}`}
+  ${a[0]!=='chat'?`<div class="card"><h3>النسخ المثبّتة</h3>${Object.keys(vers).length?Object.entries(vers).sort((x,y)=>y[1]-x[1]).map(([v,n])=>`<div class="row" style="margin:6px 0"><b style="width:60px;direction:ltr">${esc(v)}</b><div class="bar sp"><i style="width:${n/mx*100}%"></i></div><span>${n}</span></div>`).join(''):'<div class="mut">لسه مفيش إشارات من التطبيق ده.</div>'}</div>`:''}${a[0]!=='chat'?appNamedCard(a)+appDevsCard(a,d):'<div class="card"><h3>المستخدمين</h3><div class="mut">مستخدمي الشات موجودين في تبويب "المستخدمين": بحث وحظر وتوثيق ورسائل.</div></div>'}`}
 function vSetup(){const r=rulesText(ST.uid);return `<div class="card"><h2>1) الـUID بتاعك</h2><div class="mut">ده الرقم اللي بيعرّف حساب المدير. القواعد بتدّي الصلاحية لده بس.</div><pre style="max-height:none;margin-top:8px">${esc(ST.uid)}</pre></div>
  <div class="card"><h2>2) الصق القواعد في Firebase</h2><div class="mut">Firebase Console > Firestore Database > Rules. امسح القديم والصق ده واضغط Publish. القواعد دي بتستبدل اللي عندك: بتحافظ على الشات زي ما هو وبتضيف الحظر والإعدادات والإحصائيات.</div>
   <div class="row" style="margin:10px 0"><button class="btn" data-a="copyrules">نسخ القواعد</button><a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="https://console.firebase.google.com/project/${CFG.project}/firestore/rules">فتح صفحة Rules</a></div><pre>${esc(r)}</pre></div>
@@ -277,7 +288,7 @@ async function tick(){if(document.hidden||!ST.user||document.querySelector('.mod
    ST.err='';render()}catch(e){}}
 setInterval(tick,20000);
 function modal(html){const m=document.createElement('div');m.className='modal';m.innerHTML='<div>'+html+'</div>';m.addEventListener('click',e=>{if(e.target===m)m.remove()});document.body.appendChild(m);return m}
-async function openUser(id){const u=ST.users.find(x=>x._id===id);if(!u)return;const b=ST.bans[id];
+async function openUser(id){const u=ST.users.find(x=>x._id===id)||ST.appUMap[id];if(!u)return;const b=ST.bans[id];
   const m=modal(`<div class="row"><span class="av" id="mav" style="width:56px;height:56px;font-size:22px">${esc((u.display||u.username||'?').slice(0,1))}</span><div><h2 style="margin:0">${esc(u.display||'—')}</h2><div class="mut">@${esc(u.username||'?')}</div></div></div>
   <div class="mut" style="margin:10px 0;line-height:1.9">آخر ظهور: ${u.lastSeen?new Date(u.lastSeen).toLocaleString('ar-EG'):'مفيش'} (${ago(u.lastSeen)})<br>الحالة: ${b?'محظور'+(b.reason?' · '+esc(b.reason):''):'شغّال'}<br><span dir="ltr" style="word-break:break-all">UID: ${esc(u._id)}</span><br><span id="mab"></span><div id="mdet" style="margin-top:6px">بحمّل التفاصيل...</div></div>
   ${ST.role==='admin'?`<div class="row" style="margin-bottom:8px"><button class="btn sec sm" data-x="vf">${(ST.badges[id]||{}).verified?'شيل علامة التوثيق':'علامة توثيق ✔'}</button><button class="btn sec sm" data-x="md">${(ST.badges[id]||{}).mod?'شيل المشرف':'خليه مشرف 🛡'}</button><button class="btn sec sm" data-x="msg">رسالة ليه</button></div>`:''}
@@ -295,11 +306,12 @@ async function openUser(id){const u=ST.users.find(x=>x._id===id);if(!u)return;co
     if(x==='del'){if(!confirm('تمسح بروفايل '+(u.display||u.username)+' وحالاته ويوزره؟ (حساب الدخول مش هيتمسح، استخدم الحظر لو عايز تمنعه)'))return;await API.delUser(u);API.log('delete_user',id+' '+(u.username||''));ST.users=ST.users.filter(y=>y._id!==id);toast('اتمسح');m.remove();render()}}
    catch(err){toast(err.message)}})}
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('[data-tab],[data-a],[data-open],[data-app],[data-tg],[data-rep],[data-grp],[data-bcdel]');if(!t)return;const d=t.dataset;
+  const t=e.target.closest('[data-tab],[data-a],[data-open],[data-app],[data-tg],[data-rep],[data-grp],[data-bcdel],[data-devdel]');if(!t)return;const d=t.dataset;
   if(d.tab){ST.tab=d.tab;render();return}
   if(d.rep){try{if(d.rep==='del'){if(!confirm('تمسح البلاغ؟'))return;await API.delReport(d.id);ST.reports=ST.reports.filter(r=>r._id!==d.id)}else{await API.setReport(d.id,'done');const r=ST.reports.find(r=>r._id===d.id);if(r)r.status='done'}API.log('report_'+d.rep,d.id);render()}catch(err){toast(err.message)}return}
   if(d.grp){openGroup(d.grp);return}
   if(d.bcdel){try{await API.delBroadcast(d.bcdel);ST.bcs=ST.bcs.filter(b=>b._id!==d.bcdel);render()}catch(err){toast(err.message)}return}
+  if(d.devdel){if(!confirm('تمسح إشارة الجهاز ده من الإحصائيات؟'))return;try{await API.delDevice(d.devdel);API.log('device_del',d.devdel);ST.devs=(ST.devs||[]).filter(x=>x._id!==d.devdel);render()}catch(err){toast(err.message)}return}
   if(d.a==='csv'){toCSV();return}
   if(d.a==='pushref'){ST.pushU=null;render();return}
   if(d.a==='refresh'){load();return}
